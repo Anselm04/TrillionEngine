@@ -9,11 +9,18 @@ permissions:
   contents: read
 
 jobs:
-  build-and-test:
+  native-build-and-test:
+    name: Native test / ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - name: Linux x86-64
+            os: ubuntu-latest
+          - name: Windows x86-64
+            os: windows-latest
+          - name: macOS native
+            os: macos-latest
 
     runs-on: ${{ matrix.os }}
 
@@ -29,3 +36,117 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
+
+  linux-cross-compile:
+    name: Cross compile / ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux ARM64
+            package: g++-aarch64-linux-gnu
+            compiler: aarch64-linux-gnu-g++
+          - name: Linux RISC-V64
+            package: g++-riscv64-linux-gnu
+            compiler: riscv64-linux-gnu-g++
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install cross compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ${{ matrix.package }}
+
+      - name: Configure
+        run: >
+          cmake -S . -B build
+          -DTRILLION_BUILD_TESTS=OFF
+          -DCMAKE_CXX_COMPILER=${{ matrix.compiler }}
+          -DCMAKE_SYSTEM_NAME=Linux
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+  android-cross-compile:
+    name: Cross compile / Android ${{ matrix.abi }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, x86_64]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Android NDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "ndk;27.2.12479018"
+
+      - name: Configure
+        run: >
+          cmake -S . -B build
+          -DTRILLION_BUILD_TESTS=OFF
+          -DCMAKE_TOOLCHAIN_FILE="$ANDROID_SDK_ROOT/ndk/27.2.12479018/build/cmake/android.toolchain.cmake"
+          -DANDROID_ABI=${{ matrix.abi }}
+          -DANDROID_PLATFORM=android-24
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+  webassembly-cross-compile:
+    name: Cross compile / WebAssembly
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Emscripten
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y emscripten
+
+      - name: Configure
+        run: emcmake cmake -S . -B build -DTRILLION_BUILD_TESTS=OFF
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+  windows-arm64-cross-compile:
+    name: Cross compile / Windows ARM64
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -A ARM64 -DTRILLION_BUILD_TESTS=OFF
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+  apple-mobile-cross-compile:
+    name: Cross compile / Apple mobile ARM64
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure iOS/iPadOS device library
+        run: >
+          cmake -S . -B build-ios
+          -G Xcode
+          -DTRILLION_BUILD_TESTS=OFF
+          -DCMAKE_SYSTEM_NAME=iOS
+          -DCMAKE_OSX_SYSROOT=iphoneos
+          -DCMAKE_OSX_ARCHITECTURES=arm64
+
+      - name: Build iOS/iPadOS device library
+        run: cmake --build build-ios --config Release --parallel

@@ -148,6 +148,58 @@ void testCapabilityExtensions() {
     assert(profile.validate());
 }
 
+void testAdditionalDeviceClasses() {
+    const PlatformTarget ipad{
+        .operatingSystem = OperatingSystem::IPadOS,
+        .architecture = CpuArchitecture::Arm64,
+        .deviceClass = DeviceClass::Tablet,
+        .environment = ExecutionEnvironment::Native,
+        .endianness = Endianness::Little,
+        .addressWidth = AddressWidth::Bits64
+    };
+    assert(ipad.validate());
+
+    const PlatformTarget chromebook{
+        .operatingSystem = OperatingSystem::ChromeOS,
+        .architecture = CpuArchitecture::X86_64,
+        .deviceClass = DeviceClass::Laptop,
+        .environment = ExecutionEnvironment::Native,
+        .endianness = Endianness::Little,
+        .addressWidth = AddressWidth::Bits64
+    };
+    assert(chromebook.validate());
+
+    const PlatformTarget handheld{
+        .operatingSystem = OperatingSystem::Linux,
+        .architecture = CpuArchitecture::X86_64,
+        .deviceClass = DeviceClass::GamingHandheld,
+        .environment = ExecutionEnvironment::Native,
+        .endianness = Endianness::Little,
+        .addressWidth = AddressWidth::Bits64
+    };
+    assert(handheld.validate());
+
+    const PlatformTarget xr{
+        .operatingSystem = OperatingSystem::VisionOS,
+        .architecture = CpuArchitecture::Arm64,
+        .deviceClass = DeviceClass::XR,
+        .environment = ExecutionEnvironment::Native,
+        .endianness = Endianness::Little,
+        .addressWidth = AddressWidth::Bits64
+    };
+    assert(xr.validate());
+
+    const PlatformTarget cloud{
+        .operatingSystem = OperatingSystem::Linux,
+        .architecture = CpuArchitecture::Arm64,
+        .deviceClass = DeviceClass::CloudInstance,
+        .environment = ExecutionEnvironment::Cloud,
+        .endianness = Endianness::Little,
+        .addressWidth = AddressWidth::Bits64
+    };
+    assert(cloud.validate());
+}
+
 } // namespace
 
 int main() {
@@ -156,5 +208,6 @@ int main() {
     testHeadlessServerProfile();
     testLimitsFailClosed();
     testCapabilityExtensions();
+    testAdditionalDeviceClasses();
     return 0;
 }

@@ -1,0 +1,160 @@
+#include "trillion/core/foundation/RuntimeProfile.hpp"
+
+#include <cassert>
+#include <cstdint>
+
+namespace {
+
+using namespace trillion::core::foundation;
+
+PlatformTarget makeTarget(
+    const OperatingSystem os,
+    const CpuArchitecture cpu,
+    const DeviceClass device,
+    const ExecutionEnvironment environment,
+    const AddressWidth width) {
+    return PlatformTarget{
+        .operatingSystem = os,
+        .architecture = cpu,
+        .deviceClass = device,
+        .environment = environment,
+        .endianness = Endianness::Little,
+        .addressWidth = width
+    };
+}
+
+void testMobileProfile() {
+    RuntimeProfile profile{
+        .target = makeTarget(
+            OperatingSystem::Android,
+            CpuArchitecture::Arm64,
+            DeviceClass::Phone,
+            ExecutionEnvironment::Native,
+            AddressWidth::Bits64),
+        .limits = RuntimeLimits{
+            .logicalProcessorCount = 8U,
+            .physicalMemoryBytes = 8ULL * 1024ULL * 1024ULL * 1024ULL,
+            .memoryBudgetBytes = 2ULL * 1024ULL * 1024ULL * 1024ULL,
+            .storageBudgetBytes = 8ULL * 1024ULL * 1024ULL * 1024ULL,
+            .preferredWorkerCount = 4U
+        },
+        .traits = RuntimeTraits{
+            .supportsThreads = true,
+            .supportsDynamicLibraries = true,
+            .supportsChildProcesses = false,
+            .supportsPersistentFilesystem = true,
+            .supportsNetworking = true,
+            .supportsBackgroundExecution = false,
+            .supportsSuspendResume = true,
+            .batteryPowered = true,
+            .thermallyConstrained = true,
+            .memoryConstrained = true
+        }
+    };
+
+    assert(profile.validate());
+}
+
+void testBrowserProfile() {
+    RuntimeProfile profile{
+        .target = makeTarget(
+            OperatingSystem::Web,
+            CpuArchitecture::Wasm32,
+            DeviceClass::Browser,
+            ExecutionEnvironment::Browser,
+            AddressWidth::Bits32),
+        .traits = RuntimeTraits{
+            .supportsThreads = false,
+            .supportsDynamicLibraries = false,
+            .supportsChildProcesses = false,
+            .supportsPersistentFilesystem = false,
+            .supportsNetworking = true,
+            .supportsBackgroundExecution = false,
+            .supportsSuspendResume = true
+        }
+    };
+
+    assert(profile.validate());
+
+    profile.traits.supportsChildProcesses = true;
+    assert(!profile.validate());
+}
+
+void testHeadlessServerProfile() {
+    RuntimeProfile profile{
+        .target = makeTarget(
+            OperatingSystem::Linux,
+            CpuArchitecture::X86_64,
+            DeviceClass::Server,
+            ExecutionEnvironment::Headless,
+            AddressWidth::Bits64),
+        .limits = RuntimeLimits{
+            .logicalProcessorCount = 64U,
+            .physicalMemoryBytes = 128ULL * 1024ULL * 1024ULL * 1024ULL,
+            .memoryBudgetBytes = 96ULL * 1024ULL * 1024ULL * 1024ULL,
+            .preferredWorkerCount = 56U
+        },
+        .traits = RuntimeTraits{
+            .supportsThreads = true,
+            .supportsDynamicLibraries = true,
+            .supportsChildProcesses = true,
+            .supportsPersistentFilesystem = true,
+            .supportsNetworking = true,
+            .supportsBackgroundExecution = true,
+            .supportsSuspendResume = false,
+            .batteryPowered = false,
+            .thermallyConstrained = false,
+            .memoryConstrained = false
+        }
+    };
+
+    assert(profile.validate());
+}
+
+void testLimitsFailClosed() {
+    RuntimeLimits invalid{
+        .logicalProcessorCount = 0U
+    };
+    assert(!invalid.validate());
+
+    RuntimeLimits impossibleMemory{
+        .physicalMemoryBytes = 1024U,
+        .memoryBudgetBytes = 2048U
+    };
+    assert(!impossibleMemory.validate());
+}
+
+void testCapabilityExtensions() {
+    RuntimeProfile profile{
+        .target = makeTarget(
+            OperatingSystem::IPadOS,
+            CpuArchitecture::Arm64,
+            DeviceClass::Tablet,
+            ExecutionEnvironment::Native,
+            AddressWidth::Bits64)
+    };
+
+    const auto touch = profile.capabilities.registerCapability(
+        "input.touch",
+        ApiVersion{1, 0, 0});
+    assert(touch);
+
+    const auto haptics = profile.capabilities.registerCapability(
+        "input.haptics",
+        ApiVersion{1, 0, 0});
+    assert(haptics);
+
+    assert(profile.capabilities.supports("input.touch", ApiVersion{1, 0, 0}));
+    assert(profile.validate());
+}
+
+} // namespace
+
+int main() {
+    testMobileProfile();
+    testBrowserProfile();
+    testHeadlessServerProfile();
+    testLimitsFailClosed();
+    testCapabilityExtensions();
+    return 0;
+}

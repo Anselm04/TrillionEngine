@@ -3,6 +3,7 @@ add_library(trillion_core_runtime STATIC
     src/CapabilitySet.cpp
     src/Lifecycle.cpp
     src/NativeTarget.cpp
+    src/RuntimeProfile.cpp
     src/PlatformTarget.cpp
 )
 
@@ -38,5 +39,17 @@ if(TRILLION_BUILD_TESTS)
     add_test(
         NAME trillion_core_runtime_portability_tests
         COMMAND trillion_core_runtime_portability_tests
+    )
+
+    add_executable(trillion_core_runtime_profile_tests
+        tests/runtime_profile_tests.cpp
+    )
+    target_link_libraries(trillion_core_runtime_profile_tests
+        PRIVATE trillion_core_runtime
+    )
+    trillion_enable_warnings(trillion_core_runtime_profile_tests)
+    add_test(
+        NAME trillion_core_runtime_profile_tests
+        COMMAND trillion_core_runtime_profile_tests
     )
 endif()

@@ -7,6 +7,10 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(TRILLION_BUILD_TESTS "Build TrillionEngine tests" ON)
 
+if(TRILLION_BUILD_TESTS)
+    enable_testing()
+endif()
+
 function(trillion_enable_warnings target)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /permissive-)
@@ -51,13 +55,13 @@ target_include_directories(trillion_domains
 target_compile_features(trillion_domains PUBLIC cxx_std_20)
 trillion_enable_warnings(trillion_domains)
 
+add_subdirectory(engine/domains/01_core_runtime)
+
 add_executable(trillion_sandbox apps/sandbox/main.cpp)
 target_link_libraries(trillion_sandbox PRIVATE trillion_core trillion_platform trillion_domains)
 trillion_enable_warnings(trillion_sandbox)
 
 if(TRILLION_BUILD_TESTS)
-    enable_testing()
-
     add_executable(trillion_core_tests tests/core_tests.cpp)
     target_link_libraries(trillion_core_tests PRIVATE trillion_core)
     trillion_enable_warnings(trillion_core_tests)

@@ -2,6 +2,8 @@ add_library(trillion_core_runtime STATIC
     src/ApiVersion.cpp
     src/CapabilitySet.cpp
     src/Lifecycle.cpp
+    src/NativeTarget.cpp
+    src/PlatformTarget.cpp
 )
 
 target_include_directories(trillion_core_runtime
@@ -24,5 +26,17 @@ if(TRILLION_BUILD_TESTS)
     add_test(
         NAME trillion_core_runtime_foundation_tests
         COMMAND trillion_core_runtime_foundation_tests
+    )
+
+    add_executable(trillion_core_runtime_portability_tests
+        tests/portability_tests.cpp
+    )
+    target_link_libraries(trillion_core_runtime_portability_tests
+        PRIVATE trillion_core_runtime
+    )
+    trillion_enable_warnings(trillion_core_runtime_portability_tests)
+    add_test(
+        NAME trillion_core_runtime_portability_tests
+        COMMAND trillion_core_runtime_portability_tests
     )
 endif()

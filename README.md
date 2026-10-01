@@ -101,3 +101,12 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECT
 Copyright © 2026 TrillionAi Tech Limited / Anselm Perkins. All rights reserved.
 
 The repository is publicly viewable, but no license grant is made unless a specific license is added later. See [LEGAL.md](LEGAL.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+
+## 93-domain master backbone
+
+TrillionEngine's complete top-level architecture is locked in at **93 reserved domains**. These domains define the long-term engine, tooling, cloud, creator, security, simulation, SDK and future-technology boundaries.
+
+See [docs/93_DOMAIN_MASTER_BACKBONE.md](docs/93_DOMAIN_MASTER_BACKBONE.md).
+
+Reserved architecture is not implemented capability. Every domain must progress through reserved, scaffolded, implemented, verified and production states.

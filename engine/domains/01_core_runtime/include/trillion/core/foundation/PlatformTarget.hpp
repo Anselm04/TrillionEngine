@@ -23,6 +23,9 @@ enum class OperatingSystem : std::uint8_t {
     VisionOS,
     FreeBSD,
     Console,
+    PlayStation,
+    Xbox,
+    Nintendo,
     Custom
 };
 

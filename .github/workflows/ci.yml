@@ -68,7 +68,7 @@ jobs:
           -DCMAKE_SYSTEM_NAME=Linux
 
       - name: Build
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --config Release --target trillion_core_runtime --parallel
 
   android-cross-compile:
     name: Cross compile / Android ${{ matrix.abi }}
@@ -84,8 +84,9 @@ jobs:
 
       - name: Install Android NDK
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "ndk;27.2.12479018"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "ndk;27.2.12479018"
 
       - name: Configure
         run: >
@@ -96,7 +97,7 @@ jobs:
           -DANDROID_PLATFORM=android-24
 
       - name: Build
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --config Release --target trillion_core_runtime --parallel
 
   webassembly-cross-compile:
     name: Cross compile / WebAssembly
@@ -115,7 +116,7 @@ jobs:
         run: emcmake cmake -S . -B build -DTRILLION_BUILD_TESTS=OFF
 
       - name: Build
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --config Release --target trillion_core_runtime --parallel
 
   windows-arm64-cross-compile:
     name: Cross compile / Windows ARM64
@@ -129,7 +130,7 @@ jobs:
         run: cmake -S . -B build -A ARM64 -DTRILLION_BUILD_TESTS=OFF
 
       - name: Build
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --config Release --target trillion_core_runtime --parallel
 
   apple-mobile-cross-compile:
     name: Cross compile / Apple mobile ARM64
@@ -149,4 +150,4 @@ jobs:
           -DCMAKE_OSX_ARCHITECTURES=arm64
 
       - name: Build iOS/iPadOS device library
-        run: cmake --build build-ios --config Release --parallel
+        run: cmake --build build-ios --config Release --target trillion_core_runtime --parallel

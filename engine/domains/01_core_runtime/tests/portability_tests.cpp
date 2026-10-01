@@ -104,6 +104,41 @@ void testInvalidTargetsFailClosed() {
     assert(result.error()->code == ErrorCode::InvalidArgument);
 }
 
+void testRestrictedConsoleTargets() {
+    const PlatformTarget playStation{
+        .operatingSystem = OperatingSystem::PlayStation,
+        .architecture = CpuArchitecture::X86_64,
+        .deviceClass = DeviceClass::Console,
+        .environment = ExecutionEnvironment::Native,
+        .endianness = Endianness::Little,
+        .addressWidth = AddressWidth::Bits64,
+        .platformId = "sony.playstation"
+    };
+    assert(playStation.validate());
+
+    const PlatformTarget xbox{
+        .operatingSystem = OperatingSystem::Xbox,
+        .architecture = CpuArchitecture::X86_64,
+        .deviceClass = DeviceClass::Console,
+        .environment = ExecutionEnvironment::Native,
+        .endianness = Endianness::Little,
+        .addressWidth = AddressWidth::Bits64,
+        .platformId = "microsoft.xbox"
+    };
+    assert(xbox.validate());
+
+    const PlatformTarget nintendo{
+        .operatingSystem = OperatingSystem::Nintendo,
+        .architecture = CpuArchitecture::Arm64,
+        .deviceClass = DeviceClass::Console,
+        .environment = ExecutionEnvironment::Native,
+        .endianness = Endianness::Little,
+        .addressWidth = AddressWidth::Bits64,
+        .platformId = "nintendo.console"
+    };
+    assert(nintendo.validate());
+}
+
 } // namespace
 
 int main() {
@@ -111,5 +146,6 @@ int main() {
     testRepresentativeTargets();
     testFutureCustomTarget();
     testInvalidTargetsFailClosed();
+    testRestrictedConsoleTargets();
     return 0;
 }

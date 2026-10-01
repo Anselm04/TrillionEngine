@@ -17,6 +17,9 @@ std::string_view toString(const OperatingSystem value) noexcept {
     case OperatingSystem::VisionOS: return "visionos";
     case OperatingSystem::FreeBSD: return "freebsd";
     case OperatingSystem::Console: return "console";
+    case OperatingSystem::PlayStation: return "playstation";
+    case OperatingSystem::Xbox: return "xbox";
+    case OperatingSystem::Nintendo: return "nintendo";
     case OperatingSystem::Custom: return "custom";
     }
     return "unknown";

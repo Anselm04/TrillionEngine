@@ -1,17 +1,13 @@
 # Platform Certification Matrix
 
-A green status must identify what has actually been proven.
+TrillionEngine treats every platform family as a first-class target. Architecture readiness, compilation, real-device execution, hardware validation, and platform-holder certification are separate gates.
 
-## Runtime-tested on GitHub-hosted machines
-
+## Native runtime-tested
 - Linux x86-64
 - Windows x86-64
 - macOS native runner architecture
 
-These gates compile, link and run the automated test suite.
-
-## Cross-compiled/toolchain-verified
-
+## Public-toolchain cross-compiled
 - Linux ARM64
 - Linux RISC-V64
 - Android ARM64
@@ -20,28 +16,23 @@ These gates compile, link and run the automated test suite.
 - Windows ARM64
 - iOS/iPadOS ARM64
 
-These gates prove that the current source can be compiled and linked for the target toolchain. They do not claim physical-device runtime certification.
+## Device-class contracts
+Core Runtime represents phones, tablets, laptops/Chromebooks, gaming handhelds, XR devices, cloud instances, browsers, headless servers, and consoles.
 
-## Device-class compatibility contracts
+## Restricted console families
+First-class target identities and adapter sockets are reserved for:
+- Sony PlayStation
+- Microsoft Xbox
+- Nintendo consoles
+- future/restricted consoles through stable custom platform IDs
 
-Core Runtime tests explicitly represent phones, tablets, laptops/Chromebooks, gaming handhelds, XR devices, cloud instances, browsers and headless servers.
+These require official developer-program access, licensed SDK/toolchains, and permitted hardware before compile/runtime certification can truthfully be marked green.
 
-A device class is not a separate compiler platform. For example, iPhone and iPad share the Apple mobile toolchain, while Chromebooks may execute ChromeOS-native, Android, Linux-container or Web workloads.
+## Certification states
+- Architecture-ready
+- Cross-compile green
+- Native/runtime green
+- Hardware green
+- Platform-certified
 
-## Not yet certifiable with public CI alone
-
-- PlayStation
-- Xbox
-- Nintendo platforms
-- other restricted/licensed consoles
-- proprietary future hardware
-
-These require licensed SDKs, agreements and/or hardware. They must never be marked supported merely because the Core Runtime can represent them.
-
-## Meaning of green
-
-- **Native green:** built and tests executed on that platform runner.
-- **Cross-compile green:** built successfully with that target toolchain.
-- **Hardware-certified green:** reserved for later real-device/emulator/simulator test suites with defined acceptance criteria.
-
-Representation, compilation and hardware certification are intentionally separate.
+No target may skip a required state or be marked green from representation alone.

@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <source_location>
 #include <string>
 #include <utility>
 
@@ -29,13 +28,11 @@ enum class ErrorCode : std::uint16_t {
 struct Error final {
     ErrorCode code{ErrorCode::None};
     std::string message{};
-    std::source_location location{};
 
     [[nodiscard]] static Error make(
         ErrorCode codeValue,
-        std::string messageValue,
-        std::source_location where = std::source_location::current()) {
-        return Error{codeValue, std::move(messageValue), where};
+        std::string messageValue) {
+        return Error{codeValue, std::move(messageValue)};
     }
 
     [[nodiscard]] bool ok() const noexcept {

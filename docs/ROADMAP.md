@@ -1,6 +1,6 @@
 # TrillionEngine Roadmap
 
-## v0.1 — Core bootstrap
+## v0.1 — Core bootstrap ✅
 - C++20 core library
 - module lifecycle and registry
 - fixed-step engine loop
@@ -8,13 +8,21 @@
 - automated core tests
 - continuous integration
 
-## v0.2 — Platform foundation
-- native window abstraction
-- keyboard/mouse/gamepad input
-- clocks and frame timing
+## v0.2 — Platform foundation 🚧
+Implemented:
+- monotonic engine clock
+- engine-owned input state
+- window interface
+- headless window backend for tests and dedicated servers
+- platform tests
+
+Next:
+- Windows native window
+- Linux native window
+- macOS native window
+- keyboard/mouse/gamepad native event translation
 - threading primitives
 - filesystem and diagnostics
-- Linux, Windows and macOS platform boundaries
 
 ## v0.3 — Renderer foundation
 - rendering hardware interface

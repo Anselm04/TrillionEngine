@@ -40,8 +40,19 @@ target_include_directories(trillion_platform
 target_compile_features(trillion_platform PUBLIC cxx_std_20)
 trillion_enable_warnings(trillion_platform)
 
+add_library(trillion_domains STATIC
+    engine/domains/DomainRegistry.cpp
+)
+target_include_directories(trillion_domains
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/engine/domains>
+        $<INSTALL_INTERFACE:include>
+)
+target_compile_features(trillion_domains PUBLIC cxx_std_20)
+trillion_enable_warnings(trillion_domains)
+
 add_executable(trillion_sandbox apps/sandbox/main.cpp)
-target_link_libraries(trillion_sandbox PRIVATE trillion_core trillion_platform)
+target_link_libraries(trillion_sandbox PRIVATE trillion_core trillion_platform trillion_domains)
 trillion_enable_warnings(trillion_sandbox)
 
 if(TRILLION_BUILD_TESTS)
@@ -56,4 +67,9 @@ if(TRILLION_BUILD_TESTS)
     target_link_libraries(trillion_platform_tests PRIVATE trillion_platform)
     trillion_enable_warnings(trillion_platform_tests)
     add_test(NAME trillion_platform_tests COMMAND trillion_platform_tests)
+
+    add_executable(trillion_domain_registry_tests tests/domain_registry_tests.cpp)
+    target_link_libraries(trillion_domain_registry_tests PRIVATE trillion_domains)
+    trillion_enable_warnings(trillion_domain_registry_tests)
+    add_test(NAME trillion_domain_registry_tests COMMAND trillion_domain_registry_tests)
 endif()

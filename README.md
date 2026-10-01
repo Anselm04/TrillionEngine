@@ -6,9 +6,9 @@ RideGlobal is planned as the first production game to integrate with TrillionEng
 
 ## Current status
 
-**v0.1.0 bootstrap**
+**v0.2.0-dev — platform foundation in progress**
 
-Implemented and tested:
+Completed so far:
 
 - C++20 core library
 - Engine lifecycle
@@ -16,25 +16,31 @@ Implemented and tested:
 - Deterministic fixed-step update loop
 - Runnable sandbox executable
 - Core automated tests
-- Strict compiler warnings
 - Cross-platform CMake foundation
+- GitHub Actions CI on Linux, Windows and macOS
+- Monotonic engine clock
+- Engine-owned input state
+- Window abstraction
+- Headless window backend for dedicated servers and automated tests
+- Platform automated tests
 - Clean-room/legal engineering policy
 - Third-party dependency register
-- GitHub Actions CI
 
-No third-party runtime libraries are required by the v0.1 bootstrap.
+No third-party runtime libraries are required by the current engine foundation.
 
 ## Architecture
 
 ```text
 TrillionEngine
-├── engine/       reusable engine runtime
-├── apps/         engine-owned executables and sandboxes
-├── tests/        automated engine verification
-├── docs/         architecture, roadmap and engineering documentation
-├── sdk/          future stable game-facing SDK
-├── editor/       future TrillionEngine editor
-└── tools/        future build, asset and packaging tools
+├── engine/
+│   ├── core/       lifecycle, modules, deterministic update foundation
+│   └── platform/   time, input and window/platform boundaries
+├── apps/           engine-owned executables and sandboxes
+├── tests/          automated engine verification
+├── docs/           architecture, roadmap and engineering documentation
+├── sdk/            future stable game-facing SDK
+├── editor/         future TrillionEngine editor
+└── tools/          future build, asset and packaging tools
 
 RideGlobal  ── game harness ──> TrillionEngine SDK
 AppForge    ── adapter ───────> TrillionEngine CLI/SDK
@@ -75,9 +81,20 @@ ctest --test-dir build -C Release --output-on-failure
 
 ## Roadmap
 
-The engine will grow in verified layers: platform/window/input, rendering, world/entity systems, physics, animation/IK, audio/UI, networking/replay, world streaming, editor/SDK, and production packaging.
+The engine is being built in verified layers:
 
-See [docs/ROADMAP.md](docs/ROADMAP.md).
+1. Core runtime
+2. Platform/window/input
+3. Rendering
+4. World/entity systems
+5. Physics and animation
+6. Audio and UI
+7. Networking and replay
+8. Large-world streaming
+9. Editor and SDK
+10. Production packaging and RideGlobal integration
+
+See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Intellectual property and licensing
 

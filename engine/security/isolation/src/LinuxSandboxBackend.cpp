@@ -13,6 +13,7 @@
 
 #include <cerrno>
 #include <csignal>
+#include <fcntl.h>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>

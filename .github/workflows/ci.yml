@@ -177,4 +177,7 @@ jobs:
         env:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
-        run: ctest --test-dir build-sanitized --output-on-failure
+        # The native sandbox probe deliberately imposes a tight RLIMIT_AS.
+        # ASan reserves a very large shadow address space and cannot execute
+        # inside that quota. Native Linux CI exercises the real sandbox probe.
+        run: ctest --test-dir build-sanitized --output-on-failure -E trillion_native_sandbox_backend_tests

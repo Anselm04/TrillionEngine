@@ -1,8 +1,9 @@
 #include "trillion/security/NativeSandboxBackend.hpp"
 
-#if defined(__linux__)
+#if defined(__linux__) && !defined(__ANDROID__)
 
 #include <linux/filter.h>
+#include <linux/landlock.h>
 #include <linux/seccomp.h>
 #include <sys/prctl.h>
 #include <sys/resource.h>
@@ -13,18 +14,219 @@
 
 #include <cerrno>
 #include <csignal>
-#include <fcntl.h>
 #include <cstddef>
 #include <cstdint>
+#include <fcntl.h>
+#include <filesystem>
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace trillion::security {
 namespace {
 
 constexpr std::uint64_t kDefaultMemoryBytes = 256ULL * 1024ULL * 1024ULL;
 constexpr rlim_t kDefaultCpuSeconds = 30;
+
+#ifndef __NR_landlock_create_ruleset
+constexpr bool kLandlockSyscallsAvailable = false;
+#else
+constexpr bool kLandlockSyscallsAvailable = true;
+#endif
+
+int landlockAbiVersion() {
+#if defined(__NR_landlock_create_ruleset)
+    const long result = syscall(
+        __NR_landlock_create_ruleset,
+        nullptr,
+        0,
+        LANDLOCK_CREATE_RULESET_VERSION);
+    return result > 0 ? static_cast<int>(result) : 0;
+#else
+    return 0;
+#endif
+}
+
+std::uint64_t handledFilesystemAccess(int abi) {
+    std::uint64_t access =
+        LANDLOCK_ACCESS_FS_EXECUTE |
+        LANDLOCK_ACCESS_FS_WRITE_FILE |
+        LANDLOCK_ACCESS_FS_READ_FILE |
+        LANDLOCK_ACCESS_FS_READ_DIR |
+        LANDLOCK_ACCESS_FS_REMOVE_DIR |
+        LANDLOCK_ACCESS_FS_REMOVE_FILE |
+        LANDLOCK_ACCESS_FS_MAKE_CHAR |
+        LANDLOCK_ACCESS_FS_MAKE_DIR |
+        LANDLOCK_ACCESS_FS_MAKE_REG |
+        LANDLOCK_ACCESS_FS_MAKE_SOCK |
+        LANDLOCK_ACCESS_FS_MAKE_FIFO |
+        LANDLOCK_ACCESS_FS_MAKE_BLOCK |
+        LANDLOCK_ACCESS_FS_MAKE_SYM;
+
+#ifdef LANDLOCK_ACCESS_FS_REFER
+    if (abi >= 2) {
+        access |= LANDLOCK_ACCESS_FS_REFER;
+    }
+#endif
+#ifdef LANDLOCK_ACCESS_FS_TRUNCATE
+    if (abi >= 3) {
+        access |= LANDLOCK_ACCESS_FS_TRUNCATE;
+    }
+#endif
+    return access;
+}
+
+std::uint64_t readOnlyDirectoryAccess(int /*abi*/) {
+    return LANDLOCK_ACCESS_FS_EXECUTE |
+           LANDLOCK_ACCESS_FS_READ_FILE |
+           LANDLOCK_ACCESS_FS_READ_DIR;
+}
+
+std::uint64_t readOnlyFileAccess() {
+    return LANDLOCK_ACCESS_FS_EXECUTE |
+           LANDLOCK_ACCESS_FS_READ_FILE;
+}
+
+bool addLandlockPathRule(
+    int rulesetFd,
+    const std::filesystem::path& path,
+    std::uint64_t allowedAccess) {
+#if defined(__NR_landlock_add_rule)
+    const int pathFd = open(
+        path.c_str(),
+        O_PATH | O_CLOEXEC);
+    if (pathFd < 0) {
+        return false;
+    }
+
+    landlock_path_beneath_attr rule{};
+    rule.allowed_access = allowedAccess;
+    rule.parent_fd = pathFd;
+
+    const long result = syscall(
+        __NR_landlock_add_rule,
+        rulesetFd,
+        LANDLOCK_RULE_PATH_BENEATH,
+        &rule,
+        0);
+
+    close(pathFd);
+    return result == 0;
+#else
+    (void)rulesetFd;
+    (void)path;
+    (void)allowedAccess;
+    return false;
+#endif
+}
+
+bool installFilesystemDenyDefault(const WorkloadSpec& workload) {
+#if defined(__NR_landlock_create_ruleset) &&     defined(__NR_landlock_add_rule) &&     defined(__NR_landlock_restrict_self)
+    const int abi = landlockAbiVersion();
+    if (abi <= 0 || workload.sandboxRoot.empty()) {
+        return false;
+    }
+
+    std::error_code error;
+    const auto sandboxRoot =
+        std::filesystem::absolute(workload.sandboxRoot, error).lexically_normal();
+    if (error) {
+        return false;
+    }
+
+    std::filesystem::create_directories(sandboxRoot, error);
+    if (error || !std::filesystem::is_directory(sandboxRoot, error)) {
+        return false;
+    }
+
+    const std::uint64_t handled = handledFilesystemAccess(abi);
+    landlock_ruleset_attr ruleset{};
+    ruleset.handled_access_fs = handled;
+
+    const int rulesetFd = static_cast<int>(syscall(
+        __NR_landlock_create_ruleset,
+        &ruleset,
+        sizeof(ruleset),
+        0));
+    if (rulesetFd < 0) {
+        return false;
+    }
+
+    const std::uint64_t readOnlyDirectory = readOnlyDirectoryAccess(abi);
+    const std::uint64_t readOnlyFile = readOnlyFileAccess();
+
+    const std::vector<std::filesystem::path> runtimeDirectories{
+        "/usr",
+        "/lib",
+        "/lib64"
+    };
+    for (const auto& path : runtimeDirectories) {
+        if (std::filesystem::exists(path, error) &&
+            !addLandlockPathRule(rulesetFd, path, readOnlyDirectory)) {
+            close(rulesetFd);
+            return false;
+        }
+        error.clear();
+    }
+
+    const std::vector<std::filesystem::path> runtimeFiles{
+        "/etc/ld.so.cache",
+        workload.executable
+    };
+    for (const auto& path : runtimeFiles) {
+        if (std::filesystem::exists(path, error) &&
+            !addLandlockPathRule(rulesetFd, path, readOnlyFile)) {
+            close(rulesetFd);
+            return false;
+        }
+        error.clear();
+    }
+
+    for (const auto& pathString : workload.readOnlyPaths) {
+        const auto path =
+            std::filesystem::absolute(pathString, error).lexically_normal();
+        if (error || !std::filesystem::exists(path, error)) {
+            close(rulesetFd);
+            return false;
+        }
+        const auto access = std::filesystem::is_directory(path, error)
+            ? readOnlyDirectory
+            : readOnlyFile;
+        if (error || !addLandlockPathRule(rulesetFd, path, access)) {
+            close(rulesetFd);
+            return false;
+        }
+        error.clear();
+    }
+
+    if (!addLandlockPathRule(rulesetFd, sandboxRoot, handled)) {
+        close(rulesetFd);
+        return false;
+    }
+
+    if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) {
+        close(rulesetFd);
+        return false;
+    }
+
+    const long restricted = syscall(
+        __NR_landlock_restrict_self,
+        rulesetFd,
+        0);
+    close(rulesetFd);
+
+    if (restricted != 0) {
+        return false;
+    }
+
+    return chdir(sandboxRoot.c_str()) == 0;
+#else
+    (void)workload;
+    return false;
+#endif
+}
 
 bool setResourceLimits() {
     rlimit memoryLimit{};
@@ -76,10 +278,7 @@ bool installNoChildProcessFilter() {
         sizeof(filter) / sizeof(filter[0]));
     program.filter = filter;
 
-    return prctl(
-        PR_SET_SECCOMP,
-        SECCOMP_MODE_FILTER,
-        &program) == 0;
+    return prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &program) == 0;
 }
 
 bool writeFailure(int fd, int errorCode) {
@@ -104,7 +303,7 @@ public:
     }
 
     [[nodiscard]] IsolationCapabilities capabilities() const override {
-        return IsolationCapabilities{{
+        std::vector<IsolationControl> controls{
             IsolationControl::ProcessBoundary,
             IsolationControl::MemoryIsolation,
             IsolationControl::EnvironmentScrubbed,
@@ -114,11 +313,17 @@ public:
             IsolationControl::MemoryQuota,
             IsolationControl::CrashContainment,
             IsolationControl::RestartableWorkload
-        }};
+        };
+        if (kLandlockSyscallsAvailable && landlockAbiVersion() > 0) {
+            controls.push_back(IsolationControl::FilesystemDenyByDefault);
+        }
+        return IsolationCapabilities{std::move(controls)};
     }
 
     [[nodiscard]] bool launch(const WorkloadSpec& workload) override {
-        if (workload.workloadId.empty() || workload.executable.empty()) {
+        if (workload.workloadId.empty() ||
+            workload.executable.empty() ||
+            workload.sandboxRoot.empty()) {
             return false;
         }
 
@@ -155,6 +360,7 @@ public:
             if (setpgid(0, 0) != 0 ||
                 prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0 ||
                 !setResourceLimits() ||
+                !installFilesystemDenyDefault(workload) ||
                 !installNoChildProcessFilter()) {
                 (void)writeFailure(statusPipe[1], errno);
                 _exit(126);

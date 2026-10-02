@@ -10,51 +10,139 @@
 
 #include <cerrno>
 #include <csignal>
-#include <fcntl.h>
 #include <cstdint>
-#include <cstdlib>
+#include <cstdio>
+#include <filesystem>
+#include <fcntl.h>
 #include <mutex>
+#include <sstream>
 #include <string>
 #include <unordered_map>
 
 namespace trillion::security {
 namespace {
 
-constexpr std::uint64_t kDefaultMemoryBytes = 256ULL * 1024ULL * 1024ULL;
 constexpr rlim_t kDefaultCpuSeconds = 30;
 
 bool setResourceLimits() {
-    rlimit memoryLimit{};
-    memoryLimit.rlim_cur = static_cast<rlim_t>(kDefaultMemoryBytes);
-    memoryLimit.rlim_max = static_cast<rlim_t>(kDefaultMemoryBytes);
-    if (setrlimit(RLIMIT_AS, &memoryLimit) != 0) {
-        return false;
-    }
-
     rlimit cpuLimit{};
     cpuLimit.rlim_cur = kDefaultCpuSeconds;
     cpuLimit.rlim_max = kDefaultCpuSeconds + 1;
     return setrlimit(RLIMIT_CPU, &cpuLimit) == 0;
 }
 
-bool enterNoNetworkSandbox() {
-    char* error = nullptr;
+std::string escapeProfileString(const std::string& value) {
+    std::string escaped;
+    escaped.reserve(value.size());
+    for (const char ch : value) {
+        if (ch == '\\' || ch == '"') {
+            escaped.push_back('\\');
+        }
+        escaped.push_back(ch);
+    }
+    return escaped;
+}
 
+bool enterFilesystemAndNetworkSandbox(const WorkloadSpec& workload) {
+    if (workload.sandboxRoot.empty()) {
+        return false;
+    }
+
+    std::error_code error;
+    auto root =
+        std::filesystem::absolute(workload.sandboxRoot, error).lexically_normal();
+    if (error) {
+        return false;
+    }
+
+    std::filesystem::create_directories(root, error);
+    if (error || !std::filesystem::is_directory(root, error)) {
+        return false;
+    }
+
+    root = std::filesystem::weakly_canonical(root, error);
+    if (error) {
+        return false;
+    }
+
+    std::ostringstream profile;
+    profile
+        << "(version 1)"
+        << "(deny default)"
+        << "(allow process-exec)"
+        << "(allow process-fork)"
+        << "(allow signal (target same-sandbox))"
+        << "(allow sysctl-read)"
+        << "(allow mach-lookup)"
+        << "(allow file-read* (literal \"/\"))"
+        << "(allow file-read* (subpath \"/System\"))"
+        << "(allow file-read* (subpath \"/usr\"))"
+        << "(allow file-read* (subpath \"/Library\"))"
+        << "(allow file-read* (subpath \"/private/var/db/dyld\"))"
+        << "(allow file-read* (literal \"/dev/null\"))"
+        << "(allow file-read* (literal \"/dev/urandom\"))"
+        << "(allow file-read* (literal \"/dev/random\"))";
+
+    const auto executablePath =
+        std::filesystem::absolute(workload.executable, error)
+            .lexically_normal();
+    if (error) {
+        return false;
+    }
+
+    profile
+        << "(allow file-read* (subpath \""
+        << escapeProfileString(executablePath.parent_path().string())
+        << "\"))"
+        << "(allow file-read* (literal \""
+        << escapeProfileString(executablePath.string())
+        << "\"))"
+        << "(allow file-read* file-write* (subpath \""
+        << escapeProfileString(root.string())
+        << "\"))";
+
+    for (const auto& pathString : workload.readOnlyPaths) {
+        const auto path =
+            std::filesystem::absolute(pathString, error).lexically_normal();
+        if (error || !std::filesystem::exists(path, error)) {
+            return false;
+        }
+        error.clear();
+
+        profile
+            << "(allow file-read* (subpath \""
+            << escapeProfileString(path.string())
+            << "\"))";
+    }
+
+    char* sandboxError = nullptr;
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
     const int result = sandbox_init(
-        kSBXProfileNoNetwork,
-        SANDBOX_NAMED,
-        &error);
+        profile.str().c_str(),
+        0,
+        &sandboxError);
 #pragma clang diagnostic pop
 
-    if (error != nullptr) {
+    if (result != 0 && sandboxError != nullptr) {
+        std::fprintf(
+            stderr,
+            "Trillion macOS sandbox_init failed: %s\n",
+            sandboxError);
+    }
+
+    if (sandboxError != nullptr) {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-        sandbox_free_error(error);
+        sandbox_free_error(sandboxError);
 #pragma clang diagnostic pop
     }
-    return result == 0;
+
+    if (result != 0) {
+        return false;
+    }
+
+    return chdir(root.c_str()) == 0;
 }
 
 bool writeFailure(int fd, int errorCode) {
@@ -82,18 +170,20 @@ public:
         return IsolationCapabilities{{
             IsolationControl::ProcessBoundary,
             IsolationControl::MemoryIsolation,
+            IsolationControl::FilesystemDenyByDefault,
             IsolationControl::NetworkDenyByDefault,
             IsolationControl::EnvironmentScrubbed,
             IsolationControl::SecretInheritanceBlocked,
             IsolationControl::CpuQuota,
-            IsolationControl::MemoryQuota,
             IsolationControl::CrashContainment,
             IsolationControl::RestartableWorkload
         }};
     }
 
     [[nodiscard]] bool launch(const WorkloadSpec& workload) override {
-        if (workload.workloadId.empty() || workload.executable.empty()) {
+        if (workload.workloadId.empty() ||
+            workload.executable.empty() ||
+            workload.sandboxRoot.empty()) {
             return false;
         }
 
@@ -127,10 +217,16 @@ public:
         if (pid == 0) {
             close(statusPipe[0]);
 
-            if (setpgid(0, 0) != 0 ||
-                !setResourceLimits() ||
-                !enterNoNetworkSandbox()) {
-                (void)writeFailure(statusPipe[1], errno);
+            if (setpgid(0, 0) != 0) {
+                (void)writeFailure(statusPipe[1], 1000 + (errno == 0 ? 1 : errno));
+                _exit(126);
+            }
+            if (!setResourceLimits()) {
+                (void)writeFailure(statusPipe[1], 2000 + (errno == 0 ? 1 : errno));
+                _exit(126);
+            }
+            if (!enterFilesystemAndNetworkSandbox(workload)) {
+                (void)writeFailure(statusPipe[1], 3000 + (errno == 0 ? 1 : errno));
                 _exit(126);
             }
 
@@ -157,6 +253,10 @@ public:
         close(statusPipe[0]);
 
         if (bytes > 0) {
+            std::fprintf(
+                stderr,
+                "Trillion macOS sandbox child setup/exec failed: %d\n",
+                childError);
             (void)waitpid(pid, nullptr, 0);
             return false;
         }

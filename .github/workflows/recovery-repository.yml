@@ -188,9 +188,9 @@ jobs:
           aws "${endpoint[@]}" s3 cp "s3://$TRILLION_OFFSITE_A_BUCKET/$key.hmac" /tmp/offsite-a/recovery.enc.hmac --no-progress
 
           test "$(sha256sum /tmp/offsite-a/recovery.enc | cut -d' ' -f1)" = "$(cut -d' ' -f1 /tmp/offsite-a/recovery.enc.sha256)"
-          expected_hmac="$(sed 's#.*=#SHA2-256(/tmp/offsite-a/recovery.enc)=#' /tmp/offsite-a/recovery.enc.hmac)"
-          actual_hmac="$(openssl dgst -sha256 -hmac "$TRILLION_RECOVERY_KEY" /tmp/offsite-a/recovery.enc)"
-          test "${actual_hmac#*= }" = "${expected_hmac#*=}"
+          expected_hmac="$(awk '{print $NF}' /tmp/offsite-a/recovery.enc.hmac)"
+          actual_hmac="$(openssl dgst -sha256 -hmac "$TRILLION_RECOVERY_KEY" /tmp/offsite-a/recovery.enc | awk '{print $NF}')"
+          test "$actual_hmac" = "$expected_hmac"
 
           printf '%s' "$TRILLION_RECOVERY_KEY" |             openssl enc -d -aes-256-cbc -pbkdf2 -iter 300000 -md sha256             -pass stdin -in /tmp/offsite-a/recovery.enc -out /tmp/offsite-a/recovery.tar.gz
           tar -C /tmp/offsite-a/restored -xzf /tmp/offsite-a/recovery.tar.gz
@@ -224,9 +224,9 @@ jobs:
           aws "${endpoint[@]}" s3 cp "s3://$TRILLION_OFFSITE_B_BUCKET/$key.hmac" /tmp/offsite-b/recovery.enc.hmac --no-progress
 
           test "$(sha256sum /tmp/offsite-b/recovery.enc | cut -d' ' -f1)" = "$(cut -d' ' -f1 /tmp/offsite-b/recovery.enc.sha256)"
-          expected_hmac="$(sed 's#.*=#SHA2-256(/tmp/offsite-b/recovery.enc)=#' /tmp/offsite-b/recovery.enc.hmac)"
-          actual_hmac="$(openssl dgst -sha256 -hmac "$TRILLION_RECOVERY_KEY" /tmp/offsite-b/recovery.enc)"
-          test "${actual_hmac#*= }" = "${expected_hmac#*=}"
+          expected_hmac="$(awk '{print $NF}' /tmp/offsite-b/recovery.enc.hmac)"
+          actual_hmac="$(openssl dgst -sha256 -hmac "$TRILLION_RECOVERY_KEY" /tmp/offsite-b/recovery.enc | awk '{print $NF}')"
+          test "$actual_hmac" = "$expected_hmac"
 
           printf '%s' "$TRILLION_RECOVERY_KEY" |             openssl enc -d -aes-256-cbc -pbkdf2 -iter 300000 -md sha256             -pass stdin -in /tmp/offsite-b/recovery.enc -out /tmp/offsite-b/recovery.tar.gz
           tar -C /tmp/offsite-b/restored -xzf /tmp/offsite-b/recovery.tar.gz

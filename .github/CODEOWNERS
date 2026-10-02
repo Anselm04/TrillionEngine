@@ -1,0 +1,14 @@
+# Repository-wide owner
+* @Anselm04
+
+# Security and recovery controls
+/.github/ @Anselm04
+/recovery/ @Anselm04
+/security/ @Anselm04
+/SECURITY.md @Anselm04
+
+# Core engine foundations
+/CMakeLists.txt @Anselm04
+/engine/core/ @Anselm04
+/engine/platform/ @Anselm04
+/engine/domains/01_core_runtime/ @Anselm04

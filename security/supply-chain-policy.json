@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "engine": "TrillionEngine",
+  "rules": {
+    "github_actions_pinned_to_full_sha": true,
+    "unregistered_third_party_runtime_dependencies_forbidden": true,
+    "known_good_artifacts_digest_bound": true,
+    "build_source_sha_required": true,
+    "secret_values_in_repository_forbidden": true,
+    "dependency_origin_and_license_required": true,
+    "recovery_path_required_before_production_dependence": true,
+    "proprietary_console_material_subject_to_platform_holder_rules": true
+  },
+  "release_evidence": [
+    "source_sha",
+    "toolchain_identity",
+    "artifact_digest",
+    "test_result",
+    "security_analysis_result",
+    "recovery_readiness_result",
+    "dependency_inventory",
+    "future_sbom"
+  ],
+  "untrusted_inputs": [
+    "pull-request text",
+    "issues and comments",
+    "AI-generated code or configuration",
+    "third-party dependencies",
+    "plugins",
+    "downloaded assets",
+    "external build artifacts",
+    "web content",
+    "future user-generated content"
+  ]
+}

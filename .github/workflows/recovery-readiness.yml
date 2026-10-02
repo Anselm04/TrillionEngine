@@ -26,6 +26,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
 
       - name: Validate recovery contracts
         shell: bash
@@ -93,6 +95,15 @@ jobs:
 
           provider_contract = load("recovery/provider-configuration-contract.json")
           assert "infrastructure-as-code" in provider_contract["preferred_configuration_sources"]
+
+          dependency = load("security/dependency-register.json")
+          assert dependency["runtime_dependencies"] == []
+          assert any(item["name"] == "actions/checkout" for item in dependency["ci_actions"])
+
+          supply = load("security/supply-chain-policy.json")
+          assert supply["rules"]["github_actions_pinned_to_full_sha"] is True
+          assert supply["rules"]["secret_values_in_repository_forbidden"] is True
+          assert "artifact_digest" in supply["release_evidence"]
           PY
 
       - name: Verify recovery documents and workflows
@@ -108,6 +119,13 @@ jobs:
             .github/workflows/recovery-watchdog.yml
             .github/workflows/repository-governance.yml
             .github/workflows/security-analysis.yml
+            .github/workflows/security-baseline.yml
+            .github/CODEOWNERS
+            .github/dependabot.yml
+            SECURITY.md
+            docs/SECURITY_THREAT_MODEL.md
+            security/dependency-register.json
+            security/supply-chain-policy.json
             recovery/recovery-contract.json
             recovery/security-recovery-requirements.json
             recovery/secret-inventory.json

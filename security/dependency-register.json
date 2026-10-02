@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "engine": "TrillionEngine",
+  "policy": "Every third-party runtime, build, CI, SDK, plugin, package, toolchain, model, service, or binary dependency must be registered before production dependence.",
+  "runtime_dependencies": [],
+  "build_dependencies": [
+    {
+      "name": "CMake",
+      "type": "build-tool",
+      "source": "system/toolchain",
+      "version_policy": "minimum defined by repository CMake configuration; CI versions recorded in build evidence",
+      "production_runtime_dependency": false
+    },
+    {
+      "name": "platform C++20 compiler",
+      "type": "compiler-toolchain",
+      "source": "platform/CI toolchain",
+      "version_policy": "supported compiler identity recorded by build/recovery evidence",
+      "production_runtime_dependency": false
+    }
+  ],
+  "ci_actions": [
+    {
+      "name": "actions/checkout",
+      "policy": "must be pinned to a full immutable commit SHA"
+    },
+    {
+      "name": "actions/upload-artifact",
+      "policy": "must be pinned to a full immutable commit SHA"
+    },
+    {
+      "name": "github/codeql-action",
+      "policy": "must be pinned to a full immutable commit SHA"
+    },
+    {
+      "name": "actions/attest-build-provenance",
+      "policy": "must be pinned to a full immutable commit SHA and used only with least-required attestation permissions"
+    }
+  ],
+  "future_dependency_requirements": [
+    "origin and owner",
+    "exact version or immutable identity",
+    "license",
+    "integrity verification",
+    "security-update path",
+    "recovery/replacement path",
+    "supported platforms",
+    "whether it executes code during build or runtime",
+    "whether it receives secrets or privileged access",
+    "SBOM/provenance inclusion"
+  ]
+}

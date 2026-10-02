@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: read
+  id-token: write
+  attestations: write
 
 concurrency:
   group: trillionengine-artifact-recovery
@@ -80,6 +82,11 @@ jobs:
             cd /tmp/trillionengine-artifact-verify
             sha256sum --check PAYLOAD_SHA256SUMS
           )
+
+      - name: Attest known-good artifact provenance
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
+        with:
+          subject-path: artifact-recovery/trillionengine-known-good-${{ github.sha }}.tar.gz
 
       - name: Retain known-good build artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

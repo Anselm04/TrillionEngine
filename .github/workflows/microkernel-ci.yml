@@ -1,0 +1,58 @@
+name: Trillion Microkernel CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'microkernel/**'
+      - '.github/workflows/microkernel-ci.yml'
+  pull_request:
+    paths:
+      - 'microkernel/**'
+      - '.github/workflows/microkernel-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  x86_64-boot-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Install boot verification tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld grub-pc-bin grub-common xorriso qemu-system-x86
+
+      - name: Build freestanding microkernel
+        run: ./microkernel/x86_64/build.sh
+
+      - name: Verify kernel image structure
+        run: |
+          file build/microkernel-x86_64/trillion-microkernel.elf
+          readelf -h build/microkernel-x86_64/trillion-microkernel.elf
+          python3 - <<'PY'
+          from pathlib import Path
+          data = Path('build/microkernel-x86_64/trillion-microkernel.elf').read_bytes()
+          magic = (0xE85250D6).to_bytes(4, 'little')
+          offset = data.find(magic)
+          assert 0 <= offset < 32768, f'Multiboot2 header offset invalid: {offset}'
+          PY
+
+      - name: Build bootable ISO
+        run: |
+          mkdir -p build/microkernel-iso/boot/grub
+          cp build/microkernel-x86_64/trillion-microkernel.elf build/microkernel-iso/boot/
+          cp microkernel/x86_64/grub.cfg build/microkernel-iso/boot/grub/grub.cfg
+          grub-mkrescue -o build/trillion-microkernel.iso build/microkernel-iso
+
+      - name: Boot and prove user/kernel memory isolation
+        run: |
+          set -o pipefail
+          timeout 20s qemu-system-x86_64             -cdrom build/trillion-microkernel.iso             -display none             -serial stdio             -no-reboot             -no-shutdown 2>&1 | tee build/microkernel-serial.log || test $? -eq 124
+          grep -F 'TRILLION_MICROKERNEL_BOOT_OK' build/microkernel-serial.log
+          grep -F 'TRILLION_MICROKERNEL_ENTER_USER' build/microkernel-serial.log
+          grep -F 'TRILLION_MICROKERNEL_USER_MEMORY_BLOCKED' build/microkernel-serial.log
+          ! grep -F 'TRILLION_MICROKERNEL_UNEXPECTED_PAGE_FAULT' build/microkernel-serial.log

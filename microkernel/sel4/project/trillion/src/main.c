@@ -1,9 +1,16 @@
 #include <sel4/sel4.h>
 #include <sel4runtime.h>
 
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-parameter"
+#endif
 #include <allocman/allocman.h>
 #include <allocman/bootstrap.h>
 #include <allocman/vka.h>
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
 #include <sel4platsupport/bootinfo.h>
 #include <sel4utils/process.h>
 #include <sel4utils/vspace.h>

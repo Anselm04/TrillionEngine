@@ -17,13 +17,15 @@ LaunchResult WorkloadSupervisor::launch(
         [](const BrokeredFilesystemPath& path) {
             return !path.valid() ||
                    path.scope() != BrokeredPathScope::ReadOnly ||
-                   !path.allows(FilesystemAccess::Read);
+                   !path.allows(FilesystemAccess::Read) ||
+                   !path.matchesCurrentObject();
         });
 
     if (workload.workloadId.empty() ||
         workload.executable.empty() ||
         !workload.sandboxRoot.valid() ||
         workload.sandboxRoot.scope() != BrokeredPathScope::MutableRoot ||
+        !workload.sandboxRoot.matchesCurrentObject() ||
         !workload.sandboxRoot.allows(FilesystemAccess::Read) ||
         !workload.sandboxRoot.allows(FilesystemAccess::Write) ||
         !workload.sandboxRoot.allows(FilesystemAccess::Create) ||

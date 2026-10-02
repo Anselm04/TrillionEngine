@@ -1,5 +1,12 @@
 #include "trillion/security/FilesystemBroker.hpp"
 
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#elif defined(__unix__) || defined(__APPLE__) || defined(__ANDROID__)
+#include <sys/stat.h>
+#endif
+
 #include <stdexcept>
 #include <system_error>
 #include <utility>
@@ -7,6 +14,60 @@
 
 namespace trillion::security {
 namespace {
+
+struct FilesystemObjectIdentity {
+    bool available{false};
+    std::uint64_t device{0};
+    std::uint64_t object{0};
+};
+
+FilesystemObjectIdentity readObjectIdentity(
+    const std::filesystem::path& path) noexcept {
+#if defined(_WIN32)
+    const HANDLE handle = CreateFileW(
+        path.c_str(),
+        FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        nullptr,
+        OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS,
+        nullptr);
+    if (handle == INVALID_HANDLE_VALUE) {
+        return {};
+    }
+
+    BY_HANDLE_FILE_INFORMATION information{};
+    const BOOL success =
+        GetFileInformationByHandle(handle, &information);
+    CloseHandle(handle);
+    if (!success) {
+        return {};
+    }
+
+    const std::uint64_t object =
+        (static_cast<std::uint64_t>(information.nFileIndexHigh) << 32U) |
+        static_cast<std::uint64_t>(information.nFileIndexLow);
+    return FilesystemObjectIdentity{
+        true,
+        static_cast<std::uint64_t>(information.dwVolumeSerialNumber),
+        object
+    };
+#elif defined(__unix__) || defined(__APPLE__) || defined(__ANDROID__)
+    struct stat information {};
+    if (::stat(path.c_str(), &information) != 0) {
+        return {};
+    }
+
+    return FilesystemObjectIdentity{
+        true,
+        static_cast<std::uint64_t>(information.st_dev),
+        static_cast<std::uint64_t>(information.st_ino)
+    };
+#else
+    (void)path;
+    return {};
+#endif
+}
 
 std::filesystem::path resolveForPolicy(
     const std::filesystem::path& input,
@@ -109,7 +170,44 @@ FilesystemAuthorization deniedAuthorization(
     return FilesystemAuthorization{std::move(decision), {}};
 }
 
+BrokeredFilesystemPath makeBrokeredPath(
+    const std::filesystem::path& resolvedPath,
+    FilesystemAccess access,
+    BrokeredPathScope scope,
+    bool requireIdentity,
+    bool& success) {
+    const auto identity = readObjectIdentity(resolvedPath);
+    if (requireIdentity && !identity.available) {
+        success = false;
+        return {};
+    }
+
+    success = true;
+    return BrokeredFilesystemPath{
+        resolvedPath,
+        access,
+        scope,
+        identity.available,
+        identity.device,
+        identity.object
+    };
+}
+
 } // namespace
+
+bool BrokeredFilesystemPath::matchesCurrentObject() const noexcept {
+    if (!valid()) {
+        return false;
+    }
+    if (!identityAvailable_) {
+        return scope_ == BrokeredPathScope::SingleOperation;
+    }
+
+    const auto current = readObjectIdentity(resolvedPath_);
+    return current.available &&
+           current.device == identityDevice_ &&
+           current.object == identityObject_;
+}
 
 FilesystemBroker::FilesystemBroker(FilesystemPolicy policy)
     : policy_(std::move(policy)) {
@@ -225,14 +323,22 @@ FilesystemAuthorization FilesystemBroker::authorizePath(
             "brokered path requires an explicit filesystem grant");
     }
 
-    const auto resolvedPath = decision.resolvedPath;
+    bool success = false;
+    auto path = makeBrokeredPath(
+        decision.resolvedPath,
+        access,
+        BrokeredPathScope::SingleOperation,
+        false,
+        success);
+    if (!success) {
+        return deniedAuthorization(
+            std::move(decision),
+            "brokered path could not be created safely");
+    }
+
     return FilesystemAuthorization{
         std::move(decision),
-        BrokeredFilesystemPath{
-            resolvedPath,
-            access,
-            BrokeredPathScope::SingleOperation
-        }
+        std::move(path)
     };
 }
 
@@ -255,14 +361,30 @@ FilesystemAuthorization FilesystemBroker::authorizeReadOnlyPath(
             "read-only path requires an explicit read grant");
     }
 
-    const auto resolvedPath = decision.resolvedPath;
+    std::error_code error;
+    if (!std::filesystem::exists(decision.resolvedPath, error) ||
+        error) {
+        return deniedAuthorization(
+            std::move(decision),
+            "read-only path must resolve to an existing object");
+    }
+
+    bool success = false;
+    auto path = makeBrokeredPath(
+        decision.resolvedPath,
+        FilesystemAccess::Read,
+        BrokeredPathScope::ReadOnly,
+        true,
+        success);
+    if (!success) {
+        return deniedAuthorization(
+            std::move(decision),
+            "read-only path identity could not be established");
+    }
+
     return FilesystemAuthorization{
         std::move(decision),
-        BrokeredFilesystemPath{
-            resolvedPath,
-            FilesystemAccess::Read,
-            BrokeredPathScope::ReadOnly
-        }
+        std::move(path)
     };
 }
 
@@ -295,14 +417,22 @@ FilesystemAuthorization FilesystemBroker::authorizeMutableRoot(
             "mutable root must resolve to an existing directory");
     }
 
-    const auto resolvedPath = decision.resolvedPath;
+    bool success = false;
+    auto path = makeBrokeredPath(
+        decision.resolvedPath,
+        FilesystemAccess::Write,
+        BrokeredPathScope::MutableRoot,
+        true,
+        success);
+    if (!success) {
+        return deniedAuthorization(
+            std::move(decision),
+            "mutable root identity could not be established");
+    }
+
     return FilesystemAuthorization{
         std::move(decision),
-        BrokeredFilesystemPath{
-            resolvedPath,
-            FilesystemAccess::Write,
-            BrokeredPathScope::MutableRoot
-        }
+        std::move(path)
     };
 }
 
@@ -323,7 +453,7 @@ bool FilesystemBroker::revalidate(
 
 bool FilesystemBroker::revalidate(
     const BrokeredFilesystemPath& path) const {
-    if (!path.valid()) {
+    if (!path.valid() || !path.matchesCurrentObject()) {
         return false;
     }
 

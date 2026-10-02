@@ -43,6 +43,37 @@ int main() {
     const auto readOnlyRoot = base / "read-only";
 
     std::error_code error;
+    {
+        FakeBackend backend;
+        backend.caps.enforced = IsolationPolicy::pitBullDefault().required;
+        WorkloadSupervisor supervisor(backend);
+
+        const auto staleReadOnly =
+            broker.authorizeReadOnlyPath(readOnlyRoot);
+        TRILLION_TEST_CHECK(staleReadOnly.path.valid());
+        TRILLION_TEST_CHECK(staleReadOnly.path.matchesCurrentObject());
+
+        const auto originalReadOnly = base / "read-only-original";
+        fs::rename(readOnlyRoot, originalReadOnly, error);
+        TRILLION_TEST_CHECK(!error);
+        fs::create_directories(readOnlyRoot, error);
+        TRILLION_TEST_CHECK(!error);
+
+        WorkloadSpec staleWorkload;
+        staleWorkload.workloadId = "partner.renderer.stale";
+        staleWorkload.executable = "/sandbox/adapter";
+        staleWorkload.sandboxRoot = writable.path;
+        staleWorkload.readOnlyPaths.push_back(staleReadOnly.path);
+
+        const auto result = supervisor.launch(
+            staleWorkload,
+            IsolationPolicy::pitBullDefault());
+
+        TRILLION_TEST_CHECK(
+            result.status == LaunchStatus::RejectedInvalidWorkload);
+        TRILLION_TEST_CHECK(!backend.launched);
+    }
+
     fs::remove_all(base, error);
     error.clear();
     fs::create_directories(sandboxRoot, error);

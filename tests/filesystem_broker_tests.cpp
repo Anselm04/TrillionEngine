@@ -209,6 +209,31 @@ int main() {
     }
     error.clear();
 
+    const auto identityPath = allowed / "identity-bound";
+    const auto identityOriginal = allowed / "identity-original";
+    fs::create_directories(identityPath, error);
+    TRILLION_TEST_CHECK(!error);
+
+    const auto identityAuthorization =
+        broker.authorizeReadOnlyPath(identityPath);
+    TRILLION_TEST_CHECK(identityAuthorization.decision.allowed);
+    TRILLION_TEST_CHECK(identityAuthorization.path.valid());
+    TRILLION_TEST_CHECK(identityAuthorization.path.identityBound());
+    TRILLION_TEST_CHECK(
+        identityAuthorization.path.matchesCurrentObject());
+    TRILLION_TEST_CHECK(
+        broker.revalidate(identityAuthorization.path));
+
+    fs::rename(identityPath, identityOriginal, error);
+    TRILLION_TEST_CHECK(!error);
+    fs::create_directories(identityPath, error);
+    TRILLION_TEST_CHECK(!error);
+
+    TRILLION_TEST_CHECK(
+        !identityAuthorization.path.matchesCurrentObject());
+    TRILLION_TEST_CHECK(
+        !broker.revalidate(identityAuthorization.path));
+
     bool rejectedMissingGrantRoot = false;
     try {
         FilesystemPolicy unsafePolicy;

@@ -127,7 +127,8 @@ bool installFilesystemDenyDefault(const WorkloadSpec& workload) {
     const int abi = landlockAbiVersion();
     if (abi <= 0 ||
         !workload.sandboxRoot.valid() ||
-        workload.sandboxRoot.scope() != BrokeredPathScope::MutableRoot) {
+        workload.sandboxRoot.scope() != BrokeredPathScope::MutableRoot ||
+        !workload.sandboxRoot.matchesCurrentObject()) {
         return false;
     }
 
@@ -188,7 +189,8 @@ bool installFilesystemDenyDefault(const WorkloadSpec& workload) {
 
     for (const auto& brokeredPath : workload.readOnlyPaths) {
         if (!brokeredPath.valid() ||
-            brokeredPath.scope() != BrokeredPathScope::ReadOnly) {
+            brokeredPath.scope() != BrokeredPathScope::ReadOnly ||
+            !brokeredPath.matchesCurrentObject()) {
             close(rulesetFd);
             return false;
         }

@@ -49,7 +49,8 @@ std::string escapeProfileString(const std::string& value) {
 
 bool enterFilesystemAndNetworkSandbox(const WorkloadSpec& workload) {
     if (!workload.sandboxRoot.valid() ||
-        workload.sandboxRoot.scope() != BrokeredPathScope::MutableRoot) {
+        workload.sandboxRoot.scope() != BrokeredPathScope::MutableRoot ||
+        !workload.sandboxRoot.matchesCurrentObject()) {
         return false;
     }
 
@@ -103,7 +104,8 @@ bool enterFilesystemAndNetworkSandbox(const WorkloadSpec& workload) {
 
     for (const auto& brokeredPath : workload.readOnlyPaths) {
         if (!brokeredPath.valid() ||
-            brokeredPath.scope() != BrokeredPathScope::ReadOnly) {
+            brokeredPath.scope() != BrokeredPathScope::ReadOnly ||
+            !brokeredPath.matchesCurrentObject()) {
             return false;
         }
 

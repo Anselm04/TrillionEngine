@@ -245,7 +245,8 @@ public:
         if (workload.workloadId.empty() ||
             workload.executable.empty() ||
             !workload.sandboxRoot.valid() ||
-            workload.sandboxRoot.scope() != BrokeredPathScope::MutableRoot) {
+            workload.sandboxRoot.scope() != BrokeredPathScope::MutableRoot ||
+            !workload.sandboxRoot.matchesCurrentObject()) {
             return false;
         }
 
@@ -336,7 +337,8 @@ public:
 
         for (const auto& readOnlyPath : workload.readOnlyPaths) {
             if (!readOnlyPath.valid() ||
-                readOnlyPath.scope() != BrokeredPathScope::ReadOnly) {
+                readOnlyPath.scope() != BrokeredPathScope::ReadOnly ||
+                !readOnlyPath.matchesCurrentObject()) {
                 restoreAll(grants);
                 (void)DeleteAppContainerProfile(profileName.c_str());
                 FreeSid(appContainerSid);

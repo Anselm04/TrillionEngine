@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -72,20 +73,35 @@ public:
         return false;
     }
 
+    [[nodiscard]] bool identityBound() const noexcept {
+        return identityAvailable_;
+    }
+
+    [[nodiscard]] bool matchesCurrentObject() const noexcept;
+
 private:
     friend class FilesystemBroker;
 
     BrokeredFilesystemPath(
         std::filesystem::path resolvedPath,
         FilesystemAccess access,
-        BrokeredPathScope scope)
+        BrokeredPathScope scope,
+        bool identityAvailable,
+        std::uint64_t identityDevice,
+        std::uint64_t identityObject)
         : resolvedPath_(std::move(resolvedPath)),
           access_(access),
-          scope_(scope) {}
+          scope_(scope),
+          identityAvailable_(identityAvailable),
+          identityDevice_(identityDevice),
+          identityObject_(identityObject) {}
 
     std::filesystem::path resolvedPath_;
     FilesystemAccess access_{FilesystemAccess::Read};
     BrokeredPathScope scope_{BrokeredPathScope::SingleOperation};
+    bool identityAvailable_{false};
+    std::uint64_t identityDevice_{0};
+    std::uint64_t identityObject_{0};
 };
 
 struct FilesystemAuthorization {

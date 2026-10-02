@@ -32,6 +32,12 @@ test "$manifest_commit" = "$SEL4TEST_MANIFEST_COMMIT"
 
 repo sync -c --no-tags --no-clone-bundle
 
+VENV="$OUT/venv"
+rm -rf "$VENV"
+python3 -m venv "$VENV"
+"$VENV/bin/python" -m pip install --disable-pip-version-check "$WORKSPACE/kernel/tools/python-deps"
+export PATH="$VENV/bin:$PATH"
+
 actual_kernel="$(git -C kernel rev-parse HEAD)"
 actual_tools="$(git -C tools/seL4 rev-parse HEAD)"
 actual_runtime="$(git -C projects/sel4runtime rev-parse HEAD)"

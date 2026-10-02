@@ -5,11 +5,33 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
+#include <string_view>
 
 namespace trillion::core {
 
 struct EngineConfig {
     std::uint32_t targetHz{60};
+};
+
+enum class EngineLifecycleState : std::uint8_t {
+    Stopped,
+    Starting,
+    Running,
+    Stopping
+};
+
+enum class EngineFailureStage : std::uint8_t {
+    Startup,
+    StartupRollback,
+    Shutdown,
+    Watchdog,
+    Update
+};
+
+struct EngineFailure {
+    EngineFailureStage stage{EngineFailureStage::Startup};
+    std::string_view message;
 };
 
 class Engine final {
@@ -30,21 +52,24 @@ public:
                    const std::function<void(double)>& update);
 
     [[nodiscard]] bool running() const noexcept;
+    [[nodiscard]] EngineLifecycleState state() const noexcept;
+    [[nodiscard]] const std::optional<EngineFailure>&
+    lastFailure() const noexcept;
     [[nodiscard]] std::uint64_t frameNumber() const noexcept;
+    [[nodiscard]] double fixedDeltaSeconds() const noexcept;
     [[nodiscard]] ModuleRegistry& modules() noexcept;
 
 private:
-    enum class LifecycleState : std::uint8_t {
-        Stopped,
-        Starting,
-        Running,
-        Stopping
-    };
+    void recordFailure(
+        EngineFailureStage stage,
+        std::string_view message) noexcept;
 
     EngineConfig config_;
     ModuleRegistry modules_;
-    LifecycleState state_{LifecycleState::Stopped};
+    EngineLifecycleState state_{EngineLifecycleState::Stopped};
+    std::optional<EngineFailure> lastFailure_;
     std::uint64_t frameNumber_{0};
+    double fixedDeltaSeconds_{0.0};
 };
 
 } // namespace trillion::core

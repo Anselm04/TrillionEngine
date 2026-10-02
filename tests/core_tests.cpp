@@ -2,19 +2,34 @@
 #include "TestSupport.hpp"
 #include "trillion/core/Module.hpp"
 
+#include <cstdint>
 #include <memory>
 #include <stdexcept>
 #include <string_view>
+#include <vector>
 
 namespace {
 
 struct Probe final : trillion::core::Module {
     bool started{false};
     bool stopped{false};
+    std::uint32_t startupCount{0};
+    std::uint32_t shutdownCount{0};
 
-    [[nodiscard]] std::string_view name() const noexcept override { return "Probe"; }
-    void startup() override { started = true; }
-    void shutdown() noexcept override { stopped = true; }
+    [[nodiscard]] std::string_view name() const noexcept override {
+        return "Probe";
+    }
+
+    void startup() override {
+        started = true;
+        stopped = false;
+        ++startupCount;
+    }
+
+    void shutdown() noexcept override {
+        stopped = true;
+        ++shutdownCount;
+    }
 };
 
 struct FailingProbe final : trillion::core::Module {
@@ -27,6 +42,40 @@ struct FailingProbe final : trillion::core::Module {
     }
 
     void shutdown() noexcept override {}
+};
+
+struct DirtyRollbackProbe final : trillion::core::Module {
+    bool started{false};
+    bool shutdownAttempted{false};
+
+    [[nodiscard]] std::string_view name() const noexcept override {
+        return "DirtyRollbackProbe";
+    }
+
+    void startup() override {
+        started = true;
+    }
+
+    void shutdown() noexcept override {
+        shutdownAttempted = true;
+    }
+
+    [[nodiscard]] bool shutdownSucceeded() const noexcept override {
+        return false;
+    }
+};
+
+struct DirtyShutdownProbe final : trillion::core::Module {
+    [[nodiscard]] std::string_view name() const noexcept override {
+        return "DirtyShutdownProbe";
+    }
+
+    void startup() override {}
+    void shutdown() noexcept override {}
+
+    [[nodiscard]] bool shutdownSucceeded() const noexcept override {
+        return false;
+    }
 };
 
 struct ReentrantRegistrationProbe final : trillion::core::Module {
@@ -51,10 +100,63 @@ struct ReentrantRegistrationProbe final : trillion::core::Module {
     void shutdown() noexcept override {}
 };
 
+struct HealthProbe final : trillion::core::Module {
+    trillion::core::ModuleHealth current{
+        trillion::core::ModuleHealth::Healthy};
+    std::uint32_t watchdogCalls{0};
+    std::uint32_t shutdownCalls{0};
+
+    [[nodiscard]] std::string_view name() const noexcept override {
+        return "HealthProbe";
+    }
+
+    void startup() override {}
+
+    void shutdown() noexcept override {
+        ++shutdownCalls;
+    }
+
+    [[nodiscard]] trillion::core::ModuleHealth
+    health() const noexcept override {
+        return current;
+    }
+
+    void watchdog(double) noexcept override {
+        ++watchdogCalls;
+    }
+};
+
+struct OrderedProbe final : trillion::core::Module {
+    std::string_view moduleName;
+    int id;
+    std::vector<int>& shutdownOrder;
+
+    OrderedProbe(
+        std::string_view name,
+        int value,
+        std::vector<int>& order)
+        : moduleName(name),
+          id(value),
+          shutdownOrder(order) {}
+
+    [[nodiscard]] std::string_view name() const noexcept override {
+        return moduleName;
+    }
+
+    void startup() override {}
+
+    void shutdown() noexcept override {
+        shutdownOrder.push_back(id);
+    }
+};
+
 } // namespace
 
 int main() {
     using trillion::core::Engine;
+    using trillion::core::EngineFailureStage;
+    using trillion::core::EngineLifecycleState;
+    using trillion::core::ModuleHealth;
 
     bool rejectedZeroHz = false;
     try {
@@ -65,6 +167,13 @@ int main() {
     TRILLION_TEST_CHECK(rejectedZeroHz);
 
     Engine engine{{.targetHz = 120}};
+    TRILLION_TEST_CHECK(
+        engine.state() == EngineLifecycleState::Stopped);
+    TRILLION_TEST_CHECK(!engine.lastFailure().has_value());
+    TRILLION_TEST_CHECK(
+        engine.fixedDeltaSeconds() ==
+        1.0 / static_cast<double>(120));
+
     auto probe = std::make_unique<Probe>();
     Probe* raw = probe.get();
 
@@ -74,12 +183,19 @@ int main() {
 
     engine.start();
     TRILLION_TEST_CHECK(engine.running());
+    TRILLION_TEST_CHECK(
+        engine.state() == EngineLifecycleState::Running);
     TRILLION_TEST_CHECK(raw->started);
+    TRILLION_TEST_CHECK(raw->startupCount == 1);
 
-    double observedDt = 0.0;
-    engine.runFrames(5, [&](double dt) { observedDt = dt; });
-    TRILLION_TEST_CHECK(engine.frameNumber() == 5);
-    TRILLION_TEST_CHECK(observedDt > 0.008 && observedDt < 0.009);
+    const double expectedDt = engine.fixedDeltaSeconds();
+    std::uint64_t deterministicFrames = 0;
+    engine.runFrames(256, [&](double dt) {
+        TRILLION_TEST_CHECK(dt == expectedDt);
+        ++deterministicFrames;
+    });
+    TRILLION_TEST_CHECK(deterministicFrames == 256);
+    TRILLION_TEST_CHECK(engine.frameNumber() == 256);
 
     bool refusedLateModule = false;
     try {
@@ -91,10 +207,29 @@ int main() {
 
     engine.stop();
     TRILLION_TEST_CHECK(!engine.running());
+    TRILLION_TEST_CHECK(
+        engine.state() == EngineLifecycleState::Stopped);
     TRILLION_TEST_CHECK(raw->stopped);
+    TRILLION_TEST_CHECK(raw->shutdownCount == 1);
 
+    // Repeated stop is idempotent and restart reuses the same validated
+    // runtime configuration without changing the fixed-step delta.
     engine.stop();
-    TRILLION_TEST_CHECK(!engine.running());
+    TRILLION_TEST_CHECK(raw->shutdownCount == 1);
+
+    engine.start();
+    TRILLION_TEST_CHECK(engine.running());
+    TRILLION_TEST_CHECK(raw->startupCount == 2);
+    TRILLION_TEST_CHECK(
+        engine.fixedDeltaSeconds() == expectedDt);
+    TRILLION_TEST_CHECK(!engine.lastFailure().has_value());
+
+    engine.runFrames(1, [&](double dt) {
+        TRILLION_TEST_CHECK(dt == expectedDt);
+    });
+    TRILLION_TEST_CHECK(engine.frameNumber() == 257);
+    engine.stop();
+    TRILLION_TEST_CHECK(raw->shutdownCount == 2);
 
     {
         Engine failingEngine;
@@ -112,13 +247,21 @@ int main() {
 
         TRILLION_TEST_CHECK(startupFailed);
         TRILLION_TEST_CHECK(!failingEngine.running());
+        TRILLION_TEST_CHECK(
+            failingEngine.state() == EngineLifecycleState::Stopped);
         TRILLION_TEST_CHECK(rollbackRaw->started);
         TRILLION_TEST_CHECK(rollbackRaw->stopped);
+        TRILLION_TEST_CHECK(
+            failingEngine.lastFailure().has_value());
+        TRILLION_TEST_CHECK(
+            failingEngine.lastFailure()->stage ==
+            EngineFailureStage::Startup);
 
         bool acceptedModuleAfterFailedStartup = true;
         try {
             failingEngine.addModule(
-                std::make_unique<ReentrantRegistrationProbe>(failingEngine));
+                std::make_unique<ReentrantRegistrationProbe>(
+                    failingEngine));
         } catch (...) {
             acceptedModuleAfterFailedStartup = false;
         }
@@ -126,16 +269,62 @@ int main() {
     }
 
     {
+        Engine dirtyRollbackEngine;
+        auto dirty = std::make_unique<DirtyRollbackProbe>();
+        DirtyRollbackProbe* dirtyRaw = dirty.get();
+        dirtyRollbackEngine.addModule(std::move(dirty));
+        dirtyRollbackEngine.addModule(
+            std::make_unique<FailingProbe>());
+
+        bool startupFailed = false;
+        try {
+            dirtyRollbackEngine.start();
+        } catch (const std::runtime_error&) {
+            startupFailed = true;
+        }
+
+        TRILLION_TEST_CHECK(startupFailed);
+        TRILLION_TEST_CHECK(dirtyRaw->started);
+        TRILLION_TEST_CHECK(dirtyRaw->shutdownAttempted);
+        TRILLION_TEST_CHECK(
+            dirtyRollbackEngine.lastFailure().has_value());
+        TRILLION_TEST_CHECK(
+            dirtyRollbackEngine.lastFailure()->stage ==
+            EngineFailureStage::StartupRollback);
+    }
+
+    {
+        Engine dirtyShutdownEngine;
+        dirtyShutdownEngine.addModule(
+            std::make_unique<DirtyShutdownProbe>());
+        dirtyShutdownEngine.start();
+        dirtyShutdownEngine.stop();
+
+        TRILLION_TEST_CHECK(
+            dirtyShutdownEngine.state() ==
+            EngineLifecycleState::Stopped);
+        TRILLION_TEST_CHECK(
+            dirtyShutdownEngine.lastFailure().has_value());
+        TRILLION_TEST_CHECK(
+            dirtyShutdownEngine.lastFailure()->stage ==
+            EngineFailureStage::Shutdown);
+    }
+
+    {
         Engine reentrantEngine;
         auto reentrant =
-            std::make_unique<ReentrantRegistrationProbe>(reentrantEngine);
-        ReentrantRegistrationProbe* reentrantRaw = reentrant.get();
+            std::make_unique<ReentrantRegistrationProbe>(
+                reentrantEngine);
+        ReentrantRegistrationProbe* reentrantRaw =
+            reentrant.get();
         reentrantEngine.addModule(std::move(reentrant));
 
         reentrantEngine.start();
         TRILLION_TEST_CHECK(reentrantEngine.running());
-        TRILLION_TEST_CHECK(reentrantRaw->registrationRejected);
-        TRILLION_TEST_CHECK(reentrantEngine.modules().size() == 1);
+        TRILLION_TEST_CHECK(
+            reentrantRaw->registrationRejected);
+        TRILLION_TEST_CHECK(
+            reentrantEngine.modules().size() == 1);
         reentrantEngine.stop();
     }
 
@@ -146,7 +335,8 @@ int main() {
         bool callbackFailed = false;
         try {
             callbackEngine.runFrames(1, [](double) {
-                throw std::runtime_error("intentional frame failure");
+                throw std::runtime_error(
+                    "intentional frame failure");
             });
         } catch (const std::runtime_error&) {
             callbackFailed = true;
@@ -154,8 +344,75 @@ int main() {
 
         TRILLION_TEST_CHECK(callbackFailed);
         TRILLION_TEST_CHECK(callbackEngine.running());
-        TRILLION_TEST_CHECK(callbackEngine.frameNumber() == 0);
+        TRILLION_TEST_CHECK(
+            callbackEngine.frameNumber() == 0);
+        TRILLION_TEST_CHECK(
+            callbackEngine.lastFailure().has_value());
+        TRILLION_TEST_CHECK(
+            callbackEngine.lastFailure()->stage ==
+            EngineFailureStage::Update);
         callbackEngine.stop();
+    }
+
+    {
+        Engine healthEngine;
+        auto health = std::make_unique<HealthProbe>();
+        HealthProbe* healthRaw = health.get();
+        healthEngine.addModule(std::move(health));
+        healthEngine.start();
+
+        healthRaw->current = ModuleHealth::Degraded;
+        healthEngine.runFrames(1, [](double) {});
+        TRILLION_TEST_CHECK(healthEngine.running());
+        TRILLION_TEST_CHECK(healthRaw->watchdogCalls == 1);
+
+        healthRaw->current = ModuleHealth::Unhealthy;
+        bool watchdogStoppedEngine = false;
+        try {
+            healthEngine.runFrames(1, [](double) {});
+        } catch (const std::runtime_error&) {
+            watchdogStoppedEngine = true;
+        }
+
+        TRILLION_TEST_CHECK(watchdogStoppedEngine);
+        TRILLION_TEST_CHECK(!healthEngine.running());
+        TRILLION_TEST_CHECK(
+            healthEngine.state() == EngineLifecycleState::Stopped);
+        TRILLION_TEST_CHECK(healthRaw->watchdogCalls == 2);
+        TRILLION_TEST_CHECK(healthRaw->shutdownCalls == 1);
+        TRILLION_TEST_CHECK(
+            healthEngine.lastFailure().has_value());
+        TRILLION_TEST_CHECK(
+            healthEngine.lastFailure()->stage ==
+            EngineFailureStage::Watchdog);
+    }
+
+    {
+        std::vector<int> shutdownOrder;
+        Engine orderedEngine;
+        orderedEngine.addModule(
+            std::make_unique<OrderedProbe>(
+                "First",
+                1,
+                shutdownOrder));
+        orderedEngine.addModule(
+            std::make_unique<OrderedProbe>(
+                "Second",
+                2,
+                shutdownOrder));
+        orderedEngine.addModule(
+            std::make_unique<OrderedProbe>(
+                "Third",
+                3,
+                shutdownOrder));
+
+        orderedEngine.start();
+        orderedEngine.stop();
+
+        TRILLION_TEST_CHECK(shutdownOrder.size() == 3);
+        TRILLION_TEST_CHECK(shutdownOrder[0] == 3);
+        TRILLION_TEST_CHECK(shutdownOrder[1] == 2);
+        TRILLION_TEST_CHECK(shutdownOrder[2] == 1);
     }
 
     return 0;

@@ -15,7 +15,11 @@ class ModuleRegistry {
 public:
     void add(std::unique_ptr<Module> module);
     void startupAll();
-    void shutdownAll() noexcept;
+    [[nodiscard]] bool shutdownAll() noexcept;
+
+    void watchdogAll(double fixedDeltaSeconds) noexcept;
+    [[nodiscard]] bool allHealthy() const noexcept;
+    [[nodiscard]] bool lastShutdownClean() const noexcept;
 
     [[nodiscard]] Module* find(std::string_view name) noexcept;
     [[nodiscard]] std::size_t size() const noexcept;
@@ -23,6 +27,7 @@ public:
 private:
     std::vector<std::unique_ptr<Module>> modules_;
     std::unordered_map<std::string, Module*> index_;
+    bool lastShutdownClean_{true};
 };
 
 } // namespace trillion::core

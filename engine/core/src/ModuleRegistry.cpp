@@ -24,24 +24,55 @@ void ModuleRegistry::add(std::unique_ptr<Module> module) {
 }
 
 void ModuleRegistry::startupAll() {
+    lastShutdownClean_ = true;
+
     std::size_t started = 0;
     try {
         for (; started < modules_.size(); ++started) {
             modules_[started]->startup();
         }
     } catch (...) {
+        bool rollbackClean = true;
         while (started > 0) {
             --started;
             modules_[started]->shutdown();
+            rollbackClean =
+                modules_[started]->shutdownSucceeded() &&
+                rollbackClean;
         }
+        lastShutdownClean_ = rollbackClean;
         throw;
     }
 }
 
-void ModuleRegistry::shutdownAll() noexcept {
+bool ModuleRegistry::shutdownAll() noexcept {
+    bool clean = true;
     for (auto it = modules_.rbegin(); it != modules_.rend(); ++it) {
         (*it)->shutdown();
+        clean = (*it)->shutdownSucceeded() && clean;
     }
+
+    lastShutdownClean_ = clean;
+    return clean;
+}
+
+void ModuleRegistry::watchdogAll(double fixedDeltaSeconds) noexcept {
+    for (const auto& module : modules_) {
+        module->watchdog(fixedDeltaSeconds);
+    }
+}
+
+bool ModuleRegistry::allHealthy() const noexcept {
+    for (const auto& module : modules_) {
+        if (module->health() == ModuleHealth::Unhealthy) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool ModuleRegistry::lastShutdownClean() const noexcept {
+    return lastShutdownClean_;
 }
 
 Module* ModuleRegistry::find(std::string_view name) noexcept {

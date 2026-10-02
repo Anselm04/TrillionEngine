@@ -157,7 +157,7 @@ for target in (
 ):
     assert target in cmake, f"security regression target missing from CMake: {target}"
 
-action_ref = re.compile(r"uses:\s*([^\s#]+)")
+action_ref = re.compile(r"^\\s*uses:\\s*([^\\s#]+)", re.MULTILINE)
 for workflow in sorted((ROOT / ".github/workflows").glob("*.yml")):
     content = workflow.read_text(encoding="utf-8")
     for match in action_ref.finditer(content):

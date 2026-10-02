@@ -128,65 +128,6 @@ void Engine::runFrames(
          state_ == EngineLifecycleState::Running;
          ++i) {
         frameInProgress_ = true;
-        try {
-            modules_.watchdogAll(fixedDeltaSeconds_);
-        } catch (...) {
-            lastException_ = std::current_exception();
-            const auto watchdogModule =
-                modules_.lastWatchdogFailureModuleName();
-
-            frameInProgress_ = false;
-            stopRequested_ = false;
-
-            state_ = EngineLifecycleState::Stopping;
-            const bool clean = modules_.shutdownAll();
-            state_ = EngineLifecycleState::Stopped;
-
-            if (clean) {
-                recordFailure(
-                    EngineFailureStage::Watchdog,
-                    "module watchdog threw an exception",
-                    watchdogModule);
-            } else {
-                recordFailure(
-                    EngineFailureStage::Shutdown,
-                    "watchdog exception stop encountered shutdown failure",
-                    modules_.lastShutdownFailureModuleName(),
-                    watchdogModule);
-            }
-
-            throw;
-        }
-
-        if (!modules_.allHealthy()) {
-            const auto unhealthyModule =
-                modules_.firstUnhealthyModuleName();
-
-            frameInProgress_ = false;
-            stopRequested_ = false;
-
-            state_ = EngineLifecycleState::Stopping;
-            const bool clean = modules_.shutdownAll();
-            state_ = EngineLifecycleState::Stopped;
-
-            lastException_ = nullptr;
-            if (clean) {
-                recordFailure(
-                    EngineFailureStage::Watchdog,
-                    "module watchdog reported unhealthy state",
-                    unhealthyModule);
-            } else {
-                recordFailure(
-                    EngineFailureStage::Shutdown,
-                    "watchdog stop encountered shutdown failure",
-                    modules_.lastShutdownFailureModuleName(),
-                    unhealthyModule);
-            }
-
-            throw std::runtime_error(
-                "Module watchdog reported unhealthy state");
-        }
-
         if (stopRequested_) {
             frameInProgress_ = false;
             performStop();

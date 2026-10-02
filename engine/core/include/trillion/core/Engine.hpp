@@ -26,7 +26,6 @@ enum class EngineFailureStage : std::uint8_t {
     Startup,
     StartupRollback,
     Shutdown,
-    Watchdog,
     Update
 };
 

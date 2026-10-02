@@ -120,52 +120,6 @@ struct ReentrantRegistrationProbe final : trillion::core::Module {
     void shutdown() noexcept override {}
 };
 
-struct HealthProbe final : trillion::core::Module {
-    trillion::core::ModuleHealth current{
-        trillion::core::ModuleHealth::Healthy};
-    std::uint32_t watchdogCalls{0};
-    std::uint32_t shutdownCalls{0};
-
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "HealthProbe";
-    }
-
-    void startup() override {}
-
-    void shutdown() noexcept override {
-        ++shutdownCalls;
-    }
-
-    [[nodiscard]] trillion::core::ModuleHealth
-    health() const noexcept override {
-        return current;
-    }
-
-    void watchdog(double) noexcept override {
-        ++watchdogCalls;
-    }
-};
-
-struct ThrowingWatchdogProbe final : trillion::core::Module {
-    std::uint32_t watchdogCalls{0};
-    std::uint32_t shutdownCalls{0};
-
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "ThrowingWatchdogProbe";
-    }
-
-    void startup() override {}
-
-    void shutdown() noexcept override {
-        ++shutdownCalls;
-    }
-
-    void watchdog(double) override {
-        ++watchdogCalls;
-        throw std::runtime_error("intentional watchdog failure");
-    }
-};
-
 struct StopDuringStartupProbe final : trillion::core::Module {
     trillion::core::Engine& engine;
     std::uint32_t shutdownCalls{0};
@@ -183,30 +137,6 @@ struct StopDuringStartupProbe final : trillion::core::Module {
 
     void shutdown() noexcept override {
         ++shutdownCalls;
-    }
-};
-
-struct StopDuringWatchdogProbe final : trillion::core::Module {
-    trillion::core::Engine& engine;
-    std::uint32_t watchdogCalls{0};
-    std::uint32_t shutdownCalls{0};
-
-    explicit StopDuringWatchdogProbe(trillion::core::Engine& owner)
-        : engine(owner) {}
-
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "StopDuringWatchdogProbe";
-    }
-
-    void startup() override {}
-
-    void shutdown() noexcept override {
-        ++shutdownCalls;
-    }
-
-    void watchdog(double) noexcept override {
-        ++watchdogCalls;
-        engine.stop();
     }
 };
 
@@ -261,7 +191,6 @@ int main() {
     using trillion::core::Engine;
     using trillion::core::EngineFailureStage;
     using trillion::core::EngineLifecycleState;
-    using trillion::core::ModuleHealth;
 
     bool rejectedZeroHz = false;
     try {
@@ -569,99 +498,6 @@ int main() {
     }
 
     {
-        Engine healthEngine;
-        auto health = std::make_unique<HealthProbe>();
-        HealthProbe* healthRaw = health.get();
-        healthEngine.addModule(std::move(health));
-        healthEngine.start();
-
-        healthRaw->current = ModuleHealth::Degraded;
-        healthEngine.runFrames(1, [](double) {});
-        TRILLION_TEST_CHECK(healthEngine.running());
-        TRILLION_TEST_CHECK(healthRaw->watchdogCalls == 1);
-
-        healthRaw->current = ModuleHealth::Unhealthy;
-        bool watchdogStoppedEngine = false;
-        try {
-            healthEngine.runFrames(1, [](double) {});
-        } catch (const std::runtime_error&) {
-            watchdogStoppedEngine = true;
-        }
-
-        TRILLION_TEST_CHECK(watchdogStoppedEngine);
-        TRILLION_TEST_CHECK(!healthEngine.running());
-        TRILLION_TEST_CHECK(
-            healthEngine.state() == EngineLifecycleState::Stopped);
-        TRILLION_TEST_CHECK(healthRaw->watchdogCalls == 2);
-        TRILLION_TEST_CHECK(healthRaw->shutdownCalls == 1);
-        TRILLION_TEST_CHECK(
-            healthEngine.lastFailure().has_value());
-        TRILLION_TEST_CHECK(
-            healthEngine.lastFailure()->stage ==
-            EngineFailureStage::Watchdog);
-        TRILLION_TEST_CHECK(
-            healthEngine.lastFailure()->moduleName ==
-            "HealthProbe");
-        TRILLION_TEST_CHECK(
-            healthEngine.lastException() == nullptr);
-    }
-
-    {
-        Engine watchdogExceptionEngine;
-        auto throwingWatchdog =
-            std::make_unique<ThrowingWatchdogProbe>();
-        ThrowingWatchdogProbe* throwingRaw =
-            throwingWatchdog.get();
-        watchdogExceptionEngine.addModule(
-            std::move(throwingWatchdog));
-        watchdogExceptionEngine.start();
-
-        bool callbackCalled = false;
-        bool watchdogExceptionCaught = false;
-        try {
-            watchdogExceptionEngine.runFrames(
-                1,
-                [&](double) {
-                    callbackCalled = true;
-                });
-        } catch (const std::runtime_error&) {
-            watchdogExceptionCaught = true;
-        }
-
-        TRILLION_TEST_CHECK(watchdogExceptionCaught);
-        TRILLION_TEST_CHECK(!callbackCalled);
-        TRILLION_TEST_CHECK(!watchdogExceptionEngine.running());
-        TRILLION_TEST_CHECK(
-            watchdogExceptionEngine.state() ==
-            EngineLifecycleState::Stopped);
-        TRILLION_TEST_CHECK(
-            watchdogExceptionEngine.frameNumber() == 0);
-        TRILLION_TEST_CHECK(
-            throwingRaw->watchdogCalls == 1);
-        TRILLION_TEST_CHECK(
-            throwingRaw->shutdownCalls == 1);
-        TRILLION_TEST_CHECK(
-            watchdogExceptionEngine.lastFailure().has_value());
-        TRILLION_TEST_CHECK(
-            watchdogExceptionEngine.lastFailure()->stage ==
-            EngineFailureStage::Watchdog);
-        TRILLION_TEST_CHECK(
-            watchdogExceptionEngine.lastFailure()->moduleName ==
-            "ThrowingWatchdogProbe");
-        TRILLION_TEST_CHECK(
-            watchdogExceptionEngine.lastException() != nullptr);
-
-        bool rethrewWatchdogCause = false;
-        try {
-            std::rethrow_exception(
-                watchdogExceptionEngine.lastException());
-        } catch (const std::runtime_error&) {
-            rethrewWatchdogCause = true;
-        }
-        TRILLION_TEST_CHECK(rethrewWatchdogCause);
-    }
-
-    {
         Engine startupStopEngine;
         auto stopDuringStartup =
             std::make_unique<StopDuringStartupProbe>(
@@ -681,35 +517,6 @@ int main() {
             startupStopRaw->shutdownCalls == 1);
         TRILLION_TEST_CHECK(
             !startupStopEngine.lastFailure().has_value());
-    }
-
-    {
-        Engine watchdogStopEngine;
-        auto stopDuringWatchdog =
-            std::make_unique<StopDuringWatchdogProbe>(
-                watchdogStopEngine);
-        StopDuringWatchdogProbe* watchdogStopRaw =
-            stopDuringWatchdog.get();
-        watchdogStopEngine.addModule(
-            std::move(stopDuringWatchdog));
-        watchdogStopEngine.start();
-
-        bool updateCalled = false;
-        watchdogStopEngine.runFrames(
-            1,
-            [&](double) {
-                updateCalled = true;
-            });
-
-        TRILLION_TEST_CHECK(!updateCalled);
-        TRILLION_TEST_CHECK(!watchdogStopEngine.running());
-        TRILLION_TEST_CHECK(
-            watchdogStopEngine.state() ==
-            EngineLifecycleState::Stopped);
-        TRILLION_TEST_CHECK(
-            watchdogStopRaw->watchdogCalls == 1);
-        TRILLION_TEST_CHECK(
-            watchdogStopRaw->shutdownCalls == 1);
     }
 
     {

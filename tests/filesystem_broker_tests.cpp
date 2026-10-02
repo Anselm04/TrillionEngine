@@ -225,6 +225,50 @@ int main() {
     }
     TRILLION_TEST_CHECK(rejectedFileGrantRoot);
 
+    bool rejectedDuplicateCanonicalRoot = false;
+    try {
+        FilesystemPolicy duplicatePolicy;
+        duplicatePolicy.grants.push_back({
+            allowed,
+            true,
+            true,
+            true,
+            true
+        });
+        duplicatePolicy.grants.push_back({
+            allowed / ".",
+            true,
+            false,
+            false,
+            false
+        });
+        [[maybe_unused]] FilesystemBroker duplicateBroker(
+            std::move(duplicatePolicy));
+    } catch (const std::invalid_argument&) {
+        rejectedDuplicateCanonicalRoot = true;
+    }
+    TRILLION_TEST_CHECK(rejectedDuplicateCanonicalRoot);
+
+    FilesystemPolicy defaultAllowPolicy;
+    defaultAllowPolicy.denyByDefault = false;
+    FilesystemBroker defaultAllowBroker(
+        std::move(defaultAllowPolicy));
+
+    const auto defaultAllowedDecision =
+        defaultAllowBroker.authorize(
+            outside / "default-allowed.dat",
+            FilesystemAccess::Write);
+    TRILLION_TEST_CHECK(defaultAllowedDecision.allowed);
+
+    const auto defaultAllowedToken =
+        defaultAllowBroker.authorizePath(
+            outside / "default-allowed.dat",
+            FilesystemAccess::Write);
+    TRILLION_TEST_CHECK(defaultAllowedToken.decision.allowed);
+    TRILLION_TEST_CHECK(!defaultAllowedToken.path.valid());
+    TRILLION_TEST_CHECK(
+        !defaultAllowBroker.revalidate(defaultAllowedToken.path));
+
     const auto model = currentDeviceFilesystemIsolationModel();
     TRILLION_TEST_CHECK(model.denyByDefaultRequired);
     TRILLION_TEST_CHECK(model.brokerRequired);

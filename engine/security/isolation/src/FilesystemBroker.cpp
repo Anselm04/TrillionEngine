@@ -3,6 +3,7 @@
 #include <stdexcept>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace trillion::security {
 namespace {
@@ -70,11 +71,34 @@ bool grantAllows(
     return false;
 }
 
+const FilesystemGrant* findMostSpecificGrant(
+    const FilesystemPolicy& policy,
+    const std::filesystem::path& resolvedPath) noexcept {
+    const FilesystemGrant* matchingGrant = nullptr;
+    std::size_t matchingDepth = 0;
+
+    for (const auto& grant : policy.grants) {
+        if (!pathWithin(resolvedPath, grant.root)) {
+            continue;
+        }
+
+        const auto depth = pathDepth(grant.root);
+        if (matchingGrant == nullptr || depth > matchingDepth) {
+            matchingGrant = &grant;
+            matchingDepth = depth;
+        }
+    }
+
+    return matchingGrant;
+}
+
 } // namespace
 
 FilesystemBroker::FilesystemBroker(FilesystemPolicy policy)
     : policy_(std::move(policy)) {
     std::error_code error;
+    std::vector<std::filesystem::path> canonicalRoots;
+    canonicalRoots.reserve(policy_.grants.size());
 
     for (auto& grant : policy_.grants) {
         const auto resolvedRoot = resolveForPolicy(grant.root, error);
@@ -96,7 +120,15 @@ FilesystemBroker::FilesystemBroker(FilesystemPolicy policy)
                 "filesystem grant root must be a directory");
         }
 
+        for (const auto& existingRoot : canonicalRoots) {
+            if (existingRoot == resolvedRoot) {
+                throw std::invalid_argument(
+                    "duplicate canonical filesystem grant root");
+            }
+        }
+
         grant.root = resolvedRoot;
+        canonicalRoots.push_back(resolvedRoot);
     }
 }
 
@@ -118,20 +150,8 @@ FilesystemDecision FilesystemBroker::authorize(
         };
     }
 
-    const FilesystemGrant* matchingGrant = nullptr;
-    std::size_t matchingDepth = 0;
-
-    for (const auto& grant : policy_.grants) {
-        if (!pathWithin(resolved, grant.root)) {
-            continue;
-        }
-
-        const auto depth = pathDepth(grant.root);
-        if (matchingGrant == nullptr || depth > matchingDepth) {
-            matchingGrant = &grant;
-            matchingDepth = depth;
-        }
-    }
+    const auto* matchingGrant =
+        findMostSpecificGrant(policy_, resolved);
 
     if (matchingGrant != nullptr) {
         if (!grantAllows(*matchingGrant, access)) {
@@ -179,6 +199,18 @@ FilesystemAuthorization FilesystemBroker::authorizePath(
         };
     }
 
+    const auto* matchingGrant =
+        findMostSpecificGrant(policy_, decision.resolvedPath);
+    if (matchingGrant == nullptr ||
+        !grantAllows(*matchingGrant, access)) {
+        decision.reason =
+            "sandbox path requires an explicit filesystem grant";
+        return FilesystemAuthorization{
+            std::move(decision),
+            {}
+        };
+    }
+
     const auto resolvedPath = decision.resolvedPath;
     return FilesystemAuthorization{
         std::move(decision),
@@ -207,9 +239,10 @@ bool FilesystemBroker::revalidate(
         return false;
     }
 
-    const auto current = authorize(path.path(), path.access());
-    return current.allowed &&
-           current.resolvedPath == path.path();
+    const auto current = authorizePath(path.path(), path.access());
+    return current.decision.allowed &&
+           current.path.valid() &&
+           current.path.path() == path.path();
 }
 
 } // namespace trillion::security

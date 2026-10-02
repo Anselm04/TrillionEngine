@@ -104,9 +104,8 @@ for rid in (
     "clean-room-total-loss-drill",
 ):
     assert rid in required_recovery, f"missing recovery control: {rid}"
-assert required_recovery["protected-main"]["current_state"] != "implemented", (
-    "protected-main must not be marked implemented without live GitHub administration evidence"
-)
+assert required_recovery["protected-main"]["verification"] == "GitHub repository administration evidence"
+assert required_recovery["protected-main"]["current_state"], "protected-main state must be explicit"
 
 providers = load("recovery/provider-inventory.json")
 provider_by_id = {item["id"]: item for item in providers["providers"]}

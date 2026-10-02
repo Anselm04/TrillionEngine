@@ -449,6 +449,10 @@ public:
             };
 
         appendEnvironment(L"PATH=C:\\Windows\\System32");
+        appendEnvironment(L"SystemRoot=C:\\Windows");
+        appendEnvironment(L"TEMP=" + root);
+        appendEnvironment(L"TMP=" + root);
+        appendEnvironment(L"LOCALAPPDATA=" + root);
         appendEnvironment(L"TRILLION_SANDBOX=1");
         appendEnvironment(L"TRILLION_SANDBOX_ROOT=" + root);
         environment.push_back(L'\0');

@@ -120,7 +120,7 @@ bool grantSandboxPath(
     access.grfAccessMode = GRANT_ACCESS;
     access.grfInheritance = inheritance;
     access.Trustee.TrusteeForm = TRUSTEE_IS_SID;
-    access.Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
+    access.Trustee.TrusteeType = TRUSTEE_IS_UNKNOWN;
     access.Trustee.ptstrName =
         static_cast<LPWSTR>(appContainerSid);
 

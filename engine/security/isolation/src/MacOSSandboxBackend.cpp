@@ -10,10 +10,11 @@
 
 #include <cerrno>
 #include <csignal>
-#include <fcntl.h>
 #include <cstdint>
-#include <cstdlib>
+#include <filesystem>
+#include <fcntl.h>
 #include <mutex>
+#include <sstream>
 #include <string>
 #include <unordered_map>
 
@@ -37,24 +38,96 @@ bool setResourceLimits() {
     return setrlimit(RLIMIT_CPU, &cpuLimit) == 0;
 }
 
-bool enterNoNetworkSandbox() {
-    char* error = nullptr;
+std::string escapeProfileString(const std::string& value) {
+    std::string escaped;
+    escaped.reserve(value.size());
+    for (const char ch : value) {
+        if (ch == '\\' || ch == '"') {
+            escaped.push_back('\\');
+        }
+        escaped.push_back(ch);
+    }
+    return escaped;
+}
 
+bool enterFilesystemAndNetworkSandbox(const WorkloadSpec& workload) {
+    if (workload.sandboxRoot.empty()) {
+        return false;
+    }
+
+    std::error_code error;
+    const auto root =
+        std::filesystem::absolute(workload.sandboxRoot, error).lexically_normal();
+    if (error) {
+        return false;
+    }
+
+    std::filesystem::create_directories(root, error);
+    if (error || !std::filesystem::is_directory(root, error)) {
+        return false;
+    }
+
+    std::ostringstream profile;
+    profile
+        << "(version 1)"
+        << "(deny default)"
+        << "(allow process*)"
+        << "(allow sysctl-read)"
+        << "(allow mach-lookup)"
+        << "(allow file-read* (subpath \"/System\"))"
+        << "(allow file-read* (subpath \"/usr/lib\"))"
+        << "(allow file-read* (subpath \"/Library/Apple/System/Library\"))"
+        << "(allow file-read* (subpath \"/private/var/db/dyld\"))"
+        << "(allow file-read* (literal \"/dev/null\"))"
+        << "(allow file-read* (literal \""
+        << escapeProfileString(
+               std::filesystem::absolute(workload.executable, error)
+                   .lexically_normal()
+                   .string())
+        << "\"))"
+        << "(allow file-read* file-write* (subpath \""
+        << escapeProfileString(root.string())
+        << "\"))";
+
+    if (error) {
+        return false;
+    }
+
+    for (const auto& pathString : workload.readOnlyPaths) {
+        const auto path =
+            std::filesystem::absolute(pathString, error).lexically_normal();
+        if (error || !std::filesystem::exists(path, error)) {
+            return false;
+        }
+        error.clear();
+
+        profile
+            << "(allow file-read* (subpath \""
+            << escapeProfileString(path.string())
+            << "\"))";
+    }
+
+    char* sandboxError = nullptr;
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
     const int result = sandbox_init(
-        kSBXProfileNoNetwork,
-        SANDBOX_NAMED,
-        &error);
+        profile.str().c_str(),
+        0,
+        &sandboxError);
 #pragma clang diagnostic pop
 
-    if (error != nullptr) {
+    if (sandboxError != nullptr) {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-        sandbox_free_error(error);
+        sandbox_free_error(sandboxError);
 #pragma clang diagnostic pop
     }
-    return result == 0;
+
+    if (result != 0) {
+        return false;
+    }
+
+    return chdir(root.c_str()) == 0;
 }
 
 bool writeFailure(int fd, int errorCode) {
@@ -82,6 +155,7 @@ public:
         return IsolationCapabilities{{
             IsolationControl::ProcessBoundary,
             IsolationControl::MemoryIsolation,
+            IsolationControl::FilesystemDenyByDefault,
             IsolationControl::NetworkDenyByDefault,
             IsolationControl::EnvironmentScrubbed,
             IsolationControl::SecretInheritanceBlocked,
@@ -93,7 +167,9 @@ public:
     }
 
     [[nodiscard]] bool launch(const WorkloadSpec& workload) override {
-        if (workload.workloadId.empty() || workload.executable.empty()) {
+        if (workload.workloadId.empty() ||
+            workload.executable.empty() ||
+            workload.sandboxRoot.empty()) {
             return false;
         }
 
@@ -129,7 +205,7 @@ public:
 
             if (setpgid(0, 0) != 0 ||
                 !setResourceLimits() ||
-                !enterNoNetworkSandbox()) {
+                !enterFilesystemAndNetworkSandbox(workload)) {
                 (void)writeFailure(statusPipe[1], errno);
                 _exit(126);
             }

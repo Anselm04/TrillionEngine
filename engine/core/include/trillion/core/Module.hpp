@@ -24,7 +24,9 @@ public:
         return ModuleHealth::Healthy;
     }
 
-    virtual void watchdog(double) noexcept {}
+    // Watchdog faults must be containable by the engine rather than forcing
+    // process termination through a noexcept violation.
+    virtual void watchdog(double) {}
 
     // Shutdown stays noexcept so engine destruction remains safe. Modules that
     // encounter an internal shutdown failure can report it here.

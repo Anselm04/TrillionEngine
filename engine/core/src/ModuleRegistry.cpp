@@ -27,6 +27,7 @@ void ModuleRegistry::startupAll() {
     lastShutdownClean_ = true;
     lastStartupFailureModule_ = nullptr;
     lastShutdownFailureModule_ = nullptr;
+    lastWatchdogFailureModule_ = nullptr;
 
     std::size_t started = 0;
     try {
@@ -63,7 +64,7 @@ bool ModuleRegistry::shutdownAll() noexcept {
         if (!(*it)->shutdownSucceeded()) {
             clean = false;
             if (lastShutdownFailureModule_ == nullptr) {
-                lastShutdownFailureModule_ = it->get();
+                lastShutdownFailureModule_ = (*it).get();
             }
         }
     }
@@ -72,9 +73,16 @@ bool ModuleRegistry::shutdownAll() noexcept {
     return clean;
 }
 
-void ModuleRegistry::watchdogAll(double fixedDeltaSeconds) noexcept {
+void ModuleRegistry::watchdogAll(double fixedDeltaSeconds) {
+    lastWatchdogFailureModule_ = nullptr;
+
     for (const auto& module : modules_) {
-        module->watchdog(fixedDeltaSeconds);
+        try {
+            module->watchdog(fixedDeltaSeconds);
+        } catch (...) {
+            lastWatchdogFailureModule_ = module.get();
+            throw;
+        }
     }
 }
 
@@ -97,6 +105,13 @@ std::string_view
 ModuleRegistry::lastShutdownFailureModuleName() const noexcept {
     return lastShutdownFailureModule_ != nullptr
         ? lastShutdownFailureModule_->name()
+        : std::string_view{};
+}
+
+std::string_view
+ModuleRegistry::lastWatchdogFailureModuleName() const noexcept {
+    return lastWatchdogFailureModule_ != nullptr
+        ? lastWatchdogFailureModule_->name()
         : std::string_view{};
 }
 

@@ -146,6 +146,26 @@ struct HealthProbe final : trillion::core::Module {
     }
 };
 
+struct ThrowingWatchdogProbe final : trillion::core::Module {
+    std::uint32_t watchdogCalls{0};
+    std::uint32_t shutdownCalls{0};
+
+    [[nodiscard]] std::string_view name() const noexcept override {
+        return "ThrowingWatchdogProbe";
+    }
+
+    void startup() override {}
+
+    void shutdown() noexcept override {
+        ++shutdownCalls;
+    }
+
+    void watchdog(double) override {
+        ++watchdogCalls;
+        throw std::runtime_error("intentional watchdog failure");
+    }
+};
+
 struct StopDuringStartupProbe final : trillion::core::Module {
     trillion::core::Engine& engine;
     std::uint32_t shutdownCalls{0};
@@ -584,6 +604,61 @@ int main() {
             "HealthProbe");
         TRILLION_TEST_CHECK(
             healthEngine.lastException() == nullptr);
+    }
+
+    {
+        Engine watchdogExceptionEngine;
+        auto throwingWatchdog =
+            std::make_unique<ThrowingWatchdogProbe>();
+        ThrowingWatchdogProbe* throwingRaw =
+            throwingWatchdog.get();
+        watchdogExceptionEngine.addModule(
+            std::move(throwingWatchdog));
+        watchdogExceptionEngine.start();
+
+        bool callbackCalled = false;
+        bool watchdogExceptionCaught = false;
+        try {
+            watchdogExceptionEngine.runFrames(
+                1,
+                [&](double) {
+                    callbackCalled = true;
+                });
+        } catch (const std::runtime_error&) {
+            watchdogExceptionCaught = true;
+        }
+
+        TRILLION_TEST_CHECK(watchdogExceptionCaught);
+        TRILLION_TEST_CHECK(!callbackCalled);
+        TRILLION_TEST_CHECK(!watchdogExceptionEngine.running());
+        TRILLION_TEST_CHECK(
+            watchdogExceptionEngine.state() ==
+            EngineLifecycleState::Stopped);
+        TRILLION_TEST_CHECK(
+            watchdogExceptionEngine.frameNumber() == 0);
+        TRILLION_TEST_CHECK(
+            throwingRaw->watchdogCalls == 1);
+        TRILLION_TEST_CHECK(
+            throwingRaw->shutdownCalls == 1);
+        TRILLION_TEST_CHECK(
+            watchdogExceptionEngine.lastFailure().has_value());
+        TRILLION_TEST_CHECK(
+            watchdogExceptionEngine.lastFailure()->stage ==
+            EngineFailureStage::Watchdog);
+        TRILLION_TEST_CHECK(
+            watchdogExceptionEngine.lastFailure()->moduleName ==
+            "ThrowingWatchdogProbe");
+        TRILLION_TEST_CHECK(
+            watchdogExceptionEngine.lastException() != nullptr);
+
+        bool rethrewWatchdogCause = false;
+        try {
+            std::rethrow_exception(
+                watchdogExceptionEngine.lastException());
+        } catch (const std::runtime_error&) {
+            rethrewWatchdogCause = true;
+        }
+        TRILLION_TEST_CHECK(rethrewWatchdogCause);
     }
 
     {

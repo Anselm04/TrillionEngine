@@ -17,7 +17,7 @@ public:
     void startupAll();
     [[nodiscard]] bool shutdownAll() noexcept;
 
-    void watchdogAll(double fixedDeltaSeconds) noexcept;
+    void watchdogAll(double fixedDeltaSeconds);
     [[nodiscard]] bool allHealthy() const noexcept;
     [[nodiscard]] bool lastShutdownClean() const noexcept;
 
@@ -26,6 +26,9 @@ public:
 
     [[nodiscard]] std::string_view
     lastShutdownFailureModuleName() const noexcept;
+
+    [[nodiscard]] std::string_view
+    lastWatchdogFailureModuleName() const noexcept;
 
     [[nodiscard]] std::string_view
     firstUnhealthyModuleName() const noexcept;
@@ -39,6 +42,7 @@ private:
     bool lastShutdownClean_{true};
     Module* lastStartupFailureModule_{nullptr};
     Module* lastShutdownFailureModule_{nullptr};
+    Module* lastWatchdogFailureModule_{nullptr};
 };
 
 } // namespace trillion::core

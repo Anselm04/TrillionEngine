@@ -128,7 +128,35 @@ void Engine::runFrames(
          state_ == EngineLifecycleState::Running;
          ++i) {
         frameInProgress_ = true;
-        modules_.watchdogAll(fixedDeltaSeconds_);
+        try {
+            modules_.watchdogAll(fixedDeltaSeconds_);
+        } catch (...) {
+            lastException_ = std::current_exception();
+            const auto watchdogModule =
+                modules_.lastWatchdogFailureModuleName();
+
+            frameInProgress_ = false;
+            stopRequested_ = false;
+
+            state_ = EngineLifecycleState::Stopping;
+            const bool clean = modules_.shutdownAll();
+            state_ = EngineLifecycleState::Stopped;
+
+            if (clean) {
+                recordFailure(
+                    EngineFailureStage::Watchdog,
+                    "module watchdog threw an exception",
+                    watchdogModule);
+            } else {
+                recordFailure(
+                    EngineFailureStage::Shutdown,
+                    "watchdog exception stop encountered shutdown failure",
+                    modules_.lastShutdownFailureModuleName(),
+                    watchdogModule);
+            }
+
+            throw;
+        }
 
         if (!modules_.allHealthy()) {
             const auto unhealthyModule =

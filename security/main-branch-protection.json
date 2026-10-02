@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "repository": "Anselm04/TrillionEngine",
+  "branch": "main",
+  "required_status_checks": {
+    "strict": true,
+    "github_actions_app_id": 15368,
+    "contexts": [
+      "Native test / Linux x86-64",
+      "Native test / Windows x86-64",
+      "Native test / macOS native",
+      "Cross compile / Linux ARM64",
+      "Cross compile / Linux RISC-V64",
+      "Cross compile / Android arm64-v8a",
+      "Cross compile / Android x86_64",
+      "Cross compile / WebAssembly",
+      "Cross compile / Windows ARM64",
+      "Cross compile / Apple mobile ARM64",
+      "Sanitizers / Linux x86-64",
+      "Source security and policy validation",
+      "Hardened Linux build",
+      "Clang static analysis",
+      "CodeQL / C++",
+      "Validate recovery foundation"
+    ]
+  },
+  "pull_request": {
+    "required": true,
+    "required_approving_review_count": 0,
+    "dismiss_stale_reviews": true,
+    "require_code_owner_reviews": false,
+    "require_last_push_approval": false,
+    "reason_for_zero_approvals": "Solo-owner repository: require the pull-request path and automated gates without creating a second-person approval deadlock."
+  },
+  "enforce_admins": true,
+  "required_linear_history": true,
+  "required_conversation_resolution": true,
+  "allow_force_pushes": false,
+  "allow_deletions": false,
+  "lock_branch": false,
+  "allow_fork_syncing": false,
+  "restrictions": null
+}

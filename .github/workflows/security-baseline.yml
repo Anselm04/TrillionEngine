@@ -75,6 +75,7 @@ jobs:
           partner_requirements = json.loads(Path("third_party/partner/certification-requirements.json").read_text())
           partner_registry = json.loads(Path("third_party/partner/registry.json").read_text())
           device_fs = json.loads(Path("security/device-filesystem-isolation.json").read_text())
+          branch_protection = json.loads(Path("security/main-branch-protection.json").read_text())
 
           assert dependency["schema_version"] == 1
           assert dependency["runtime_dependencies"] == []
@@ -96,6 +97,14 @@ jobs:
           assert device_fs["invariants"]["default_access"] == "deny"
           assert device_fs["invariants"]["engine_filesystem_broker_required"] is True
           assert device_fs["invariants"]["missing_platform_enforcement_fails_closed"] is True
+          assert branch_protection["branch"] == "main"
+          assert branch_protection["required_status_checks"]["strict"] is True
+          assert branch_protection["pull_request"]["required"] is True
+          assert branch_protection["pull_request"]["required_approving_review_count"] == 0
+          assert branch_protection["enforce_admins"] is True
+          assert branch_protection["allow_force_pushes"] is False
+          assert branch_protection["allow_deletions"] is False
+          assert len(branch_protection["required_status_checks"]["contexts"]) >= 16
           PY
 
       - name: Verify repository security files
@@ -115,6 +124,9 @@ jobs:
           test -s docs/NATIVE_SANDBOX_BACKENDS.md
           test -s docs/UNIVERSAL_FILESYSTEM_ISOLATION.md
           test -s security/device-filesystem-isolation.json
+          test -s security/main-branch-protection.json
+          test -s docs/MAIN_BRANCH_PROTECTION.md
+          test -s scripts/apply-main-branch-protection.sh
           test -s third_party/BOUNDARY.md
           test -s schemas/third-party-adapter-manifest.schema.json
           test -s schemas/third-party-revocation-list.schema.json

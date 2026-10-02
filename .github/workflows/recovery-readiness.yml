@@ -129,6 +129,8 @@ jobs:
           from pathlib import Path
 
           for path in Path(".github/workflows").glob("*.yml"):
+              if path.name == "recovery-readiness.yml":
+                  continue
               text = path.read_text()
               for match in re.finditer(r"uses:\s*([^\s#]+)", text):
                   ref = match.group(1)

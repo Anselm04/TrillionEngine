@@ -312,25 +312,16 @@ int main() {
     TRILLION_TEST_CHECK(!insufficientMutableRoot.decision.allowed);
     TRILLION_TEST_CHECK(!insufficientMutableRoot.path.valid());
 
-    FilesystemPolicy defaultAllowPolicy;
-    defaultAllowPolicy.denyByDefault = false;
-    FilesystemBroker defaultAllowBroker(
-        std::move(defaultAllowPolicy));
-
-    const auto defaultAllowedDecision =
-        defaultAllowBroker.authorize(
-            outside / "default-allowed.dat",
-            FilesystemAccess::Write);
-    TRILLION_TEST_CHECK(defaultAllowedDecision.allowed);
-
-    const auto defaultAllowedToken =
-        defaultAllowBroker.authorizePath(
-            outside / "default-allowed.dat",
-            FilesystemAccess::Write);
-    TRILLION_TEST_CHECK(!defaultAllowedToken.decision.allowed);
-    TRILLION_TEST_CHECK(!defaultAllowedToken.path.valid());
-    TRILLION_TEST_CHECK(
-        !defaultAllowBroker.revalidate(defaultAllowedToken.path));
+    bool rejectedPermissivePolicy = false;
+    try {
+        FilesystemPolicy permissivePolicy;
+        permissivePolicy.denyByDefault = false;
+        [[maybe_unused]] FilesystemBroker permissiveBroker(
+            std::move(permissivePolicy));
+    } catch (const std::invalid_argument&) {
+        rejectedPermissivePolicy = true;
+    }
+    TRILLION_TEST_CHECK(rejectedPermissivePolicy);
 
     const auto model = currentDeviceFilesystemIsolationModel();
     TRILLION_TEST_CHECK(model.denyByDefaultRequired);

@@ -190,6 +190,11 @@ bool BrokeredFilesystemPath::matchesCurrentObject() const noexcept {
 
 FilesystemBroker::FilesystemBroker(FilesystemPolicy policy)
     : policy_(std::move(policy)) {
+    if (!policy_.denyByDefault) {
+        throw std::invalid_argument(
+            "filesystem broker requires deny-by-default policy");
+    }
+
     std::error_code error;
     std::vector<std::filesystem::path> canonicalRoots;
     canonicalRoots.reserve(policy_.grants.size());
@@ -265,19 +270,10 @@ FilesystemDecision FilesystemBroker::authorize(
         };
     }
 
-    if (policy_.denyByDefault) {
-        return FilesystemDecision{
-            false,
-            {},
-            "deny-by-default filesystem policy",
-            access
-        };
-    }
-
     return FilesystemDecision{
-        true,
-        resolved,
-        "policy default allows access",
+        false,
+        {},
+        "deny-by-default filesystem policy",
         access
     };
 }

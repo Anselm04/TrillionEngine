@@ -1,7 +1,7 @@
 #include "trillion/core/foundation/NativeTarget.hpp"
+#include "../../../../tests/TestSupport.hpp"
 #include "trillion/core/foundation/PlatformTarget.hpp"
 
-#include <cassert>
 
 namespace {
 
@@ -11,9 +11,9 @@ void testNativeTargetIsValid() {
     const auto target = detectNativeBuildTarget();
     const auto validation = target.validate();
 
-    assert(validation);
-    assert(target.endianness != Endianness::Unknown);
-    assert(target.addressWidth != AddressWidth::Unknown);
+    TRILLION_TEST_CHECK(validation);
+    TRILLION_TEST_CHECK(target.endianness != Endianness::Unknown);
+    TRILLION_TEST_CHECK(target.addressWidth != AddressWidth::Unknown);
 }
 
 void testRepresentativeTargets() {
@@ -25,7 +25,7 @@ void testRepresentativeTargets() {
         .endianness = Endianness::Little,
         .addressWidth = AddressWidth::Bits64
     };
-    assert(windowsLaptop.validate());
+    TRILLION_TEST_CHECK(windowsLaptop.validate());
 
     const PlatformTarget ipad{
         .operatingSystem = OperatingSystem::IPadOS,
@@ -35,7 +35,7 @@ void testRepresentativeTargets() {
         .endianness = Endianness::Little,
         .addressWidth = AddressWidth::Bits64
     };
-    assert(ipad.validate());
+    TRILLION_TEST_CHECK(ipad.validate());
 
     const PlatformTarget androidPhone{
         .operatingSystem = OperatingSystem::Android,
@@ -45,7 +45,7 @@ void testRepresentativeTargets() {
         .endianness = Endianness::Little,
         .addressWidth = AddressWidth::Bits64
     };
-    assert(androidPhone.validate());
+    TRILLION_TEST_CHECK(androidPhone.validate());
 
     const PlatformTarget chromebook{
         .operatingSystem = OperatingSystem::ChromeOS,
@@ -55,7 +55,7 @@ void testRepresentativeTargets() {
         .endianness = Endianness::Little,
         .addressWidth = AddressWidth::Bits64
     };
-    assert(chromebook.validate());
+    TRILLION_TEST_CHECK(chromebook.validate());
 
     const PlatformTarget browser{
         .operatingSystem = OperatingSystem::Web,
@@ -65,7 +65,7 @@ void testRepresentativeTargets() {
         .endianness = Endianness::Little,
         .addressWidth = AddressWidth::Bits32
     };
-    assert(browser.validate());
+    TRILLION_TEST_CHECK(browser.validate());
 
     const PlatformTarget headlessServer{
         .operatingSystem = OperatingSystem::Linux,
@@ -75,7 +75,7 @@ void testRepresentativeTargets() {
         .endianness = Endianness::Little,
         .addressWidth = AddressWidth::Bits64
     };
-    assert(headlessServer.validate());
+    TRILLION_TEST_CHECK(headlessServer.validate());
 }
 
 void testFutureCustomTarget() {
@@ -90,18 +90,18 @@ void testFutureCustomTarget() {
         .architectureId = "trillion.future.cpu.v1"
     };
 
-    assert(future.validate());
+    TRILLION_TEST_CHECK(future.validate());
 
     future.platformId.clear();
-    assert(!future.validate());
+    TRILLION_TEST_CHECK(!future.validate());
 }
 
 void testInvalidTargetsFailClosed() {
     const PlatformTarget empty{};
     const auto result = empty.validate();
-    assert(!result);
-    assert(result.error() != nullptr);
-    assert(result.error()->code == ErrorCode::InvalidArgument);
+    TRILLION_TEST_CHECK(!result);
+    TRILLION_TEST_CHECK(result.error() != nullptr);
+    TRILLION_TEST_CHECK(result.error()->code == ErrorCode::InvalidArgument);
 }
 
 void testRestrictedConsoleTargets() {
@@ -114,7 +114,7 @@ void testRestrictedConsoleTargets() {
         .addressWidth = AddressWidth::Bits64,
         .platformId = "sony.playstation"
     };
-    assert(playStation.validate());
+    TRILLION_TEST_CHECK(playStation.validate());
 
     const PlatformTarget xbox{
         .operatingSystem = OperatingSystem::Xbox,
@@ -125,7 +125,7 @@ void testRestrictedConsoleTargets() {
         .addressWidth = AddressWidth::Bits64,
         .platformId = "microsoft.xbox"
     };
-    assert(xbox.validate());
+    TRILLION_TEST_CHECK(xbox.validate());
 
     const PlatformTarget nintendo{
         .operatingSystem = OperatingSystem::Nintendo,
@@ -136,7 +136,7 @@ void testRestrictedConsoleTargets() {
         .addressWidth = AddressWidth::Bits64,
         .platformId = "nintendo.console"
     };
-    assert(nintendo.validate());
+    TRILLION_TEST_CHECK(nintendo.validate());
 }
 
 } // namespace

@@ -10,7 +10,7 @@
     "deprecated",
     "retired"
   ],
-  "architectural_rule": "Known domains are reserved now; unknown future systems must integrate through versioned extension points.",
+  "architectural_rule": "All 93 known domains have concrete scaffolds; implementation maturity advances only when code and verification exist.",
   "domains": [
     "core",
     "memory",
@@ -104,474 +104,474 @@
     "synthetic_data",
     "documentation_platform"
   ],
-  "notes": "Expanded to reserve studio-scale, creator, simulation, cloud, AI/ML, collaboration, certification and unknown-future extension domains.",
+  "notes": "All 93 domain scaffolds exist. Scaffolded is not implemented: only systems with real code and verification may advance beyond this state.",
   "master_backbone_count": 93,
   "master_backbone": [
     {
       "id": 1,
       "name": "Core Runtime / Engine Kernel",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 2,
       "name": "Memory Management",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 3,
       "name": "Jobs / Concurrency / Async Systems",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 4,
       "name": "Math / Geometry / Numerics",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 5,
       "name": "Reflection / Metadata / Serialization",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 6,
       "name": "Platform Abstraction",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 7,
       "name": "Rendering Hardware Interface",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 8,
       "name": "Render Graph / Frame Orchestration",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 9,
       "name": "Geometry / Visibility / Culling",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 10,
       "name": "Texture / Image Systems",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 11,
       "name": "Shader System",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 12,
       "name": "Material System",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 13,
       "name": "Lighting / Shadows / GI",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 14,
       "name": "Post-Processing / HDR / Image Quality",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 15,
       "name": "VFX / Particles / Effects",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 16,
       "name": "Asset / Content Pipeline",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 17,
       "name": "DCC Tool Integrations",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 18,
       "name": "World / ECS / Scene System",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 19,
       "name": "Large-World Streaming",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 20,
       "name": "Terrain / Vegetation / Water",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 21,
       "name": "Procedural Generation",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 22,
       "name": "Physics",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 23,
       "name": "Advanced Simulation",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 24,
       "name": "Character Technology",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 25,
       "name": "Vehicle Framework",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 26,
       "name": "Animation / IK / Motion Matching",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 27,
       "name": "Facial Animation / Performance Capture",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 28,
       "name": "Camera Systems",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 29,
       "name": "Cinematics / Sequencer / Virtual Production",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 30,
       "name": "Audio",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 31,
       "name": "Video / Media",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 32,
       "name": "Runtime UI",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 33,
       "name": "Localization",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 34,
       "name": "Accessibility",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 35,
       "name": "AI / Navigation",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 36,
       "name": "NPC Agent Systems",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 37,
       "name": "Gameplay Framework",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 38,
       "name": "Visual Scripting",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 39,
       "name": "Native Scripting / Plugin System",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 40,
       "name": "Dialogue / Narrative / Quest Tools",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 41,
       "name": "Networking",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 42,
       "name": "Multiplayer Replication / Prediction / Rollback",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 43,
       "name": "Replay / Spectator / Broadcast",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 44,
       "name": "Persistence / Saves / Profiles",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 45,
       "name": "Online Services",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 46,
       "name": "Massive Persistent Worlds",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 47,
       "name": "LiveOps",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 48,
       "name": "Economy / Commerce / Entitlements",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 49,
       "name": "Social / Community",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 50,
       "name": "UGC / Creator Platform",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 51,
       "name": "Modding SDK",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 52,
       "name": "Package / Plugin Ecosystem",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 53,
       "name": "Anti-Cheat / Integrity",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 54,
       "name": "Security Engineering",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 55,
       "name": "Privacy / Compliance / Safety",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 56,
       "name": "XR / VR / AR / Spatial Computing",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 57,
       "name": "Geospatial / GIS / Digital Twins",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 58,
       "name": "Photogrammetry / LiDAR / Scan Pipeline",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 59,
       "name": "AI / ML Runtime",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 60,
       "name": "Advanced Rendering Research",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 61,
       "name": "Neural Rendering / Future GPU Features",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 62,
       "name": "Editor",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 63,
       "name": "Editor Collaboration / Multi-User Editing",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 64,
       "name": "Source Control Integration",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 65,
       "name": "Live Coding / Hot Reload",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 66,
       "name": "Build System / Toolchain",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 67,
       "name": "Distributed Build Farm",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 68,
       "name": "Asset Build Farm",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 69,
       "name": "Packaging / Deployment",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 70,
       "name": "Launcher / Updater",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 71,
       "name": "Cloud Infrastructure",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 72,
       "name": "Dedicated Server Orchestration",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 73,
       "name": "Cloud Gaming / Remote Rendering",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 74,
       "name": "Telemetry / Observability",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 75,
       "name": "Crash Reporting / Diagnostics",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 76,
       "name": "CPU / GPU / Memory / Network Profiling",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 77,
       "name": "Automated QA / Playtest Bots",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 78,
       "name": "Testing / Certification",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 79,
       "name": "Performance / Scalability / Hardware Profiles",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 80,
       "name": "Benchmark Laboratory",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 81,
       "name": "Developer Experience / CLI",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 82,
       "name": "Project Generator / Templates",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 83,
       "name": "Documentation Platform",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 84,
       "name": "Engine Version Manager",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 85,
       "name": "Migration / Compatibility Tools",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 86,
       "name": "Engine Distribution / SDK Packaging",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 87,
       "name": "Developer Portal / Marketplace",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 88,
       "name": "Content Provenance / Licensing / SBOM",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 89,
       "name": "Robotics / Simulation Extensions",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 90,
       "name": "Synthetic Data / ML Training Support",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 91,
       "name": "RideGlobal Harness",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 92,
       "name": "AppForge Harness",
-      "status": "reserved"
+      "status": "scaffolded"
     },
     {
       "id": 93,
       "name": "Future Hardware / Unknown Technology Extension Layer",
-      "status": "reserved"
+      "status": "scaffolded"
     }
   ],
-  "future_proofing_rule": "All 93 domains are reserved now. Unknown future technology must enter through versioned interfaces, capability discovery, adapters, plugins, or replaceable backends."
+  "future_proofing_rule": "All 93 known domains are scaffolded. Unknown future technology must enter through versioned interfaces, capability discovery, adapters, plugins, or replaceable backends."
 }

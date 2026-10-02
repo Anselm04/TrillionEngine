@@ -1,33 +1,33 @@
 #include "trillion/platform/Clock.hpp"
+#include "TestSupport.hpp"
 #include "trillion/platform/HeadlessWindow.hpp"
 #include "trillion/platform/InputState.hpp"
 
-#include <cassert>
 #include <stdexcept>
 
 int main() {
     using namespace trillion::platform;
 
     Clock clock;
-    assert(clock.elapsedSeconds() >= 0.0);
-    assert(clock.tickSeconds() >= 0.0);
+    TRILLION_TEST_CHECK(clock.elapsedSeconds() >= 0.0);
+    TRILLION_TEST_CHECK(clock.tickSeconds() >= 0.0);
 
     InputState input;
-    assert(!input.down(Key::W));
+    TRILLION_TEST_CHECK(!input.down(Key::W));
     input.setKey(Key::W, true);
-    assert(input.down(Key::W));
+    TRILLION_TEST_CHECK(input.down(Key::W));
     input.clear();
-    assert(!input.down(Key::W));
+    TRILLION_TEST_CHECK(!input.down(Key::W));
 
     HeadlessWindow window{{.title = "Test", .width = 1920, .height = 1080, .mode = WindowMode::Windowed}};
-    assert(!window.isOpen());
-    assert(window.width() == 1920);
-    assert(window.height() == 1080);
+    TRILLION_TEST_CHECK(!window.isOpen());
+    TRILLION_TEST_CHECK(window.width() == 1920);
+    TRILLION_TEST_CHECK(window.height() == 1080);
     window.open();
-    assert(window.isOpen());
+    TRILLION_TEST_CHECK(window.isOpen());
     window.pollEvents();
     window.close();
-    assert(!window.isOpen());
+    TRILLION_TEST_CHECK(!window.isOpen());
 
     bool rejectedInvalidWindow = false;
     try {
@@ -35,7 +35,7 @@ int main() {
     } catch (const std::invalid_argument&) {
         rejectedInvalidWindow = true;
     }
-    assert(rejectedInvalidWindow);
+    TRILLION_TEST_CHECK(rejectedInvalidWindow);
 
     return 0;
 }

@@ -15,6 +15,14 @@ Implemented:
 - window interface
 - headless window backend for tests and dedicated servers
 - platform tests
+- API version, error/result and strong-ID foundation contracts
+- lifecycle and capability contracts
+- native target detection and platform target representation
+- device-adaptive runtime profile contracts
+- Xbox, PlayStation and Nintendo restricted-console adapter sockets
+- native CI testing on Linux x86-64, Windows x86-64 and macOS
+- public-toolchain cross-compilation for Linux ARM64, Linux RISC-V64, Android ARM64/x86-64, WebAssembly, Windows ARM64 and iOS/iPadOS ARM64
+- Release-safe test checks and Linux ASan/UBSan verification
 
 Next:
 - Windows native window

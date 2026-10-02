@@ -1,11 +1,11 @@
 #include "trillion/core/foundation/ApiVersion.hpp"
+#include "../../../../tests/TestSupport.hpp"
 #include "trillion/core/foundation/CapabilitySet.hpp"
 #include "trillion/core/foundation/Error.hpp"
 #include "trillion/core/foundation/Lifecycle.hpp"
 #include "trillion/core/foundation/Result.hpp"
 #include "trillion/core/foundation/StrongId.hpp"
 
-#include <cassert>
 #include <cstdint>
 #include <string>
 
@@ -18,21 +18,21 @@ void testResult() {
     using namespace trillion::core::foundation;
 
     auto success = Result<int>::success(42);
-    assert(success);
-    assert(success.value() != nullptr);
-    assert(*success.value() == 42);
-    assert(success.error() == nullptr);
+    TRILLION_TEST_CHECK(success);
+    TRILLION_TEST_CHECK(success.value() != nullptr);
+    TRILLION_TEST_CHECK(*success.value() == 42);
+    TRILLION_TEST_CHECK(success.error() == nullptr);
 
     auto failure = Result<int>::failure(
         Error::make(ErrorCode::InvalidArgument, "bad input"));
-    assert(!failure);
-    assert(failure.value() == nullptr);
-    assert(failure.error() != nullptr);
-    assert(failure.error()->code == ErrorCode::InvalidArgument);
+    TRILLION_TEST_CHECK(!failure);
+    TRILLION_TEST_CHECK(failure.value() == nullptr);
+    TRILLION_TEST_CHECK(failure.error() != nullptr);
+    TRILLION_TEST_CHECK(failure.error()->code == ErrorCode::InvalidArgument);
 
     const auto voidSuccess = Result<void>::success();
-    assert(voidSuccess);
-    assert(voidSuccess.error() == nullptr);
+    TRILLION_TEST_CHECK(voidSuccess);
+    TRILLION_TEST_CHECK(voidSuccess.error() == nullptr);
 }
 
 void testStrongId() {
@@ -44,42 +44,42 @@ void testStrongId() {
     static_assert(first.valid());
     static_assert(first < second);
 
-    assert(first.value() == std::uint64_t{1});
+    TRILLION_TEST_CHECK(first.value() == std::uint64_t{1});
 }
 
 void testApiVersion() {
     using trillion::core::foundation::ApiVersion;
 
     const ApiVersion current{2, 4, 1};
-    assert(current.toString() == "2.4.1");
-    assert(current.supports(ApiVersion{2, 0, 0}));
-    assert(current.supports(ApiVersion{2, 4, 1}));
-    assert(!current.supports(ApiVersion{2, 5, 0}));
-    assert(!current.supports(ApiVersion{3, 0, 0}));
+    TRILLION_TEST_CHECK(current.toString() == "2.4.1");
+    TRILLION_TEST_CHECK(current.supports(ApiVersion{2, 0, 0}));
+    TRILLION_TEST_CHECK(current.supports(ApiVersion{2, 4, 1}));
+    TRILLION_TEST_CHECK(!current.supports(ApiVersion{2, 5, 0}));
+    TRILLION_TEST_CHECK(!current.supports(ApiVersion{3, 0, 0}));
 }
 
 void testLifecycle() {
     using namespace trillion::core::foundation;
 
-    assert(canTransition(
+    TRILLION_TEST_CHECK(canTransition(
         LifecycleState::Constructed,
         LifecycleState::Configured));
-    assert(canTransition(
+    TRILLION_TEST_CHECK(canTransition(
         LifecycleState::Configured,
         LifecycleState::Starting));
-    assert(canTransition(
+    TRILLION_TEST_CHECK(canTransition(
         LifecycleState::Starting,
         LifecycleState::Running));
-    assert(!canTransition(
+    TRILLION_TEST_CHECK(!canTransition(
         LifecycleState::Running,
         LifecycleState::Constructed));
 
     const auto invalid = validateTransition(
         LifecycleState::Running,
         LifecycleState::Constructed);
-    assert(!invalid);
-    assert(invalid.error() != nullptr);
-    assert(invalid.error()->code == ErrorCode::InvalidState);
+    TRILLION_TEST_CHECK(!invalid);
+    TRILLION_TEST_CHECK(invalid.error() != nullptr);
+    TRILLION_TEST_CHECK(invalid.error()->code == ErrorCode::InvalidState);
 }
 
 void testCapabilities() {
@@ -90,27 +90,27 @@ void testCapabilities() {
     const auto first = capabilities.registerCapability(
         "trillion.core.runtime",
         ApiVersion{1, 0, 0});
-    assert(first);
-    assert(capabilities.size() == 1);
-    assert(capabilities.contains("trillion.core.runtime"));
-    assert(capabilities.supports(
+    TRILLION_TEST_CHECK(first);
+    TRILLION_TEST_CHECK(capabilities.size() == 1);
+    TRILLION_TEST_CHECK(capabilities.contains("trillion.core.runtime"));
+    TRILLION_TEST_CHECK(capabilities.supports(
         "trillion.core.runtime",
         ApiVersion{1, 0, 0}));
-    assert(!capabilities.supports(
+    TRILLION_TEST_CHECK(!capabilities.supports(
         "trillion.core.runtime",
         ApiVersion{2, 0, 0}));
 
     const auto duplicate = capabilities.registerCapability(
         "trillion.core.runtime",
         ApiVersion{1, 1, 0});
-    assert(!duplicate);
-    assert(duplicate.error() != nullptr);
-    assert(duplicate.error()->code == ErrorCode::AlreadyExists);
+    TRILLION_TEST_CHECK(!duplicate);
+    TRILLION_TEST_CHECK(duplicate.error() != nullptr);
+    TRILLION_TEST_CHECK(duplicate.error()->code == ErrorCode::AlreadyExists);
 
     const auto empty = capabilities.registerCapability("", ApiVersion{});
-    assert(!empty);
-    assert(empty.error() != nullptr);
-    assert(empty.error()->code == ErrorCode::InvalidArgument);
+    TRILLION_TEST_CHECK(!empty);
+    TRILLION_TEST_CHECK(empty.error() != nullptr);
+    TRILLION_TEST_CHECK(empty.error()->code == ErrorCode::InvalidArgument);
 }
 
 } // namespace

@@ -1,0 +1,235 @@
+#include "trillion/security/NativeSandboxBackend.hpp"
+
+#if defined(__linux__)
+
+#include <linux/filter.h>
+#include <linux/seccomp.h>
+#include <sys/prctl.h>
+#include <sys/resource.h>
+#include <sys/syscall.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include <cerrno>
+#include <csignal>
+#include <fcntl.h>
+#include <cstddef>
+#include <cstdint>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+
+namespace trillion::security {
+namespace {
+
+constexpr std::uint64_t kDefaultMemoryBytes = 256ULL * 1024ULL * 1024ULL;
+constexpr rlim_t kDefaultCpuSeconds = 30;
+
+bool setResourceLimits() {
+    rlimit memoryLimit{};
+    memoryLimit.rlim_cur = static_cast<rlim_t>(kDefaultMemoryBytes);
+    memoryLimit.rlim_max = static_cast<rlim_t>(kDefaultMemoryBytes);
+    if (setrlimit(RLIMIT_AS, &memoryLimit) != 0) {
+        return false;
+    }
+
+    rlimit cpuLimit{};
+    cpuLimit.rlim_cur = kDefaultCpuSeconds;
+    cpuLimit.rlim_max = kDefaultCpuSeconds + 1;
+    return setrlimit(RLIMIT_CPU, &cpuLimit) == 0;
+}
+
+bool installNoChildProcessFilter() {
+    if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) {
+        return false;
+    }
+
+    sock_filter filter[] = {
+        BPF_STMT(BPF_LD | BPF_W | BPF_ABS,
+                 static_cast<std::uint32_t>(offsetof(seccomp_data, nr))),
+#ifdef __NR_clone
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_clone, 0, 1),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (EPERM & SECCOMP_RET_DATA)),
+#endif
+#ifdef __NR_clone3
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_clone3, 0, 1),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (EPERM & SECCOMP_RET_DATA)),
+#endif
+#ifdef __NR_fork
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_fork, 0, 1),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (EPERM & SECCOMP_RET_DATA)),
+#endif
+#ifdef __NR_vfork
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_vfork, 0, 1),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (EPERM & SECCOMP_RET_DATA)),
+#endif
+#ifdef __NR_ptrace
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_ptrace, 0, 1),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (EPERM & SECCOMP_RET_DATA)),
+#endif
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+    };
+
+    sock_fprog program{};
+    program.len = static_cast<unsigned short>(
+        sizeof(filter) / sizeof(filter[0]));
+    program.filter = filter;
+
+    return prctl(
+        PR_SET_SECCOMP,
+        SECCOMP_MODE_FILTER,
+        &program) == 0;
+}
+
+bool writeFailure(int fd, int errorCode) {
+    const int value = errorCode == 0 ? EINVAL : errorCode;
+    const auto written = write(fd, &value, sizeof(value));
+    return written == static_cast<ssize_t>(sizeof(value));
+}
+
+class LinuxSandboxBackend final : public SandboxBackend {
+public:
+    ~LinuxSandboxBackend() override {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const auto& [id, pid] : processes_) {
+            (void)id;
+            kill(pid, SIGKILL);
+            (void)waitpid(pid, nullptr, 0);
+        }
+    }
+
+    [[nodiscard]] std::string name() const override {
+        return "trillion-linux-native";
+    }
+
+    [[nodiscard]] IsolationCapabilities capabilities() const override {
+        return IsolationCapabilities{{
+            IsolationControl::ProcessBoundary,
+            IsolationControl::MemoryIsolation,
+            IsolationControl::EnvironmentScrubbed,
+            IsolationControl::SecretInheritanceBlocked,
+            IsolationControl::ChildProcessRestricted,
+            IsolationControl::CpuQuota,
+            IsolationControl::MemoryQuota,
+            IsolationControl::CrashContainment,
+            IsolationControl::RestartableWorkload
+        }};
+    }
+
+    [[nodiscard]] bool launch(const WorkloadSpec& workload) override {
+        if (workload.workloadId.empty() || workload.executable.empty()) {
+            return false;
+        }
+
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (processes_.contains(workload.workloadId)) {
+                return false;
+            }
+        }
+
+        int statusPipe[2]{};
+        if (pipe(statusPipe) != 0) {
+            return false;
+        }
+
+        const int flags = fcntl(statusPipe[1], F_GETFD);
+        if (flags < 0 ||
+            fcntl(statusPipe[1], F_SETFD, flags | FD_CLOEXEC) != 0) {
+            close(statusPipe[0]);
+            close(statusPipe[1]);
+            return false;
+        }
+
+        const pid_t pid = fork();
+        if (pid < 0) {
+            close(statusPipe[0]);
+            close(statusPipe[1]);
+            return false;
+        }
+
+        if (pid == 0) {
+            close(statusPipe[0]);
+
+            if (setpgid(0, 0) != 0 ||
+                prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0 ||
+                !setResourceLimits() ||
+                !installNoChildProcessFilter()) {
+                (void)writeFailure(statusPipe[1], errno);
+                _exit(126);
+            }
+
+            char* const argv[] = {
+                const_cast<char*>(workload.executable.c_str()),
+                nullptr
+            };
+            char pathEnvironment[] = "PATH=/usr/bin:/bin";
+            char sandboxEnvironment[] = "TRILLION_SANDBOX=1";
+            char* const envp[] = {
+                pathEnvironment,
+                sandboxEnvironment,
+                nullptr
+            };
+
+            execve(workload.executable.c_str(), argv, envp);
+            (void)writeFailure(statusPipe[1], errno);
+            _exit(127);
+        }
+
+        close(statusPipe[1]);
+        int childError = 0;
+        const ssize_t bytes = read(statusPipe[0], &childError, sizeof(childError));
+        close(statusPipe[0]);
+
+        if (bytes > 0) {
+            (void)waitpid(pid, nullptr, 0);
+            return false;
+        }
+
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            processes_.emplace(workload.workloadId, pid);
+        }
+        return true;
+    }
+
+    void terminate(const std::string& workloadId) override {
+        pid_t pid = -1;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            const auto found = processes_.find(workloadId);
+            if (found == processes_.end()) {
+                return;
+            }
+            pid = found->second;
+            processes_.erase(found);
+        }
+
+        kill(-pid, SIGKILL);
+        kill(pid, SIGKILL);
+        (void)waitpid(pid, nullptr, 0);
+    }
+
+private:
+    mutable std::mutex mutex_;
+    std::unordered_map<std::string, pid_t> processes_;
+};
+
+} // namespace
+
+std::unique_ptr<SandboxBackend> createLinuxSandboxBackend() {
+    return std::make_unique<LinuxSandboxBackend>();
+}
+
+} // namespace trillion::security
+
+#else
+
+namespace trillion::security {
+std::unique_ptr<SandboxBackend> createLinuxSandboxBackend() {
+    return {};
+}
+} // namespace trillion::security
+
+#endif

@@ -107,6 +107,7 @@ jobs:
           test -s docs/THIRD_PARTY_SECURITY_MODEL.md
           test -s docs/CERTIFIED_PARTNER_PROGRAM.md
           test -s docs/TRILLION_ISOLATION_SECURITY_LAYER.md
+          test -s docs/NATIVE_SANDBOX_BACKENDS.md
           test -s third_party/BOUNDARY.md
           test -s schemas/third-party-adapter-manifest.schema.json
           test -s schemas/third-party-revocation-list.schema.json

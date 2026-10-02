@@ -10,6 +10,7 @@
 
 #include <cerrno>
 #include <csignal>
+#include <fcntl.h>
 #include <cstdint>
 #include <cstdlib>
 #include <mutex>
@@ -102,6 +103,14 @@ public:
 
         int statusPipe[2]{};
         if (pipe(statusPipe) != 0) {
+            return false;
+        }
+
+        const int flags = fcntl(statusPipe[1], F_GETFD);
+        if (flags < 0 ||
+            fcntl(statusPipe[1], F_SETFD, flags | FD_CLOEXEC) != 0) {
+            close(statusPipe[0]);
+            close(statusPipe[1]);
             return false;
         }
 

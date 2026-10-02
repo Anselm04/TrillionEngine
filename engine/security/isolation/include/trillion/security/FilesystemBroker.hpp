@@ -14,6 +14,12 @@ enum class FilesystemAccess {
     Remove
 };
 
+enum class BrokeredPathScope {
+    SingleOperation,
+    ReadOnly,
+    MutableRoot
+};
+
 struct FilesystemGrant {
     std::filesystem::path root;
     bool allowRead{false};
@@ -50,17 +56,36 @@ public:
         return access_;
     }
 
+    [[nodiscard]] BrokeredPathScope scope() const noexcept {
+        return scope_;
+    }
+
+    [[nodiscard]] bool allows(FilesystemAccess access) const noexcept {
+        switch (scope_) {
+            case BrokeredPathScope::SingleOperation:
+                return access == access_;
+            case BrokeredPathScope::ReadOnly:
+                return access == FilesystemAccess::Read;
+            case BrokeredPathScope::MutableRoot:
+                return true;
+        }
+        return false;
+    }
+
 private:
     friend class FilesystemBroker;
 
     BrokeredFilesystemPath(
         std::filesystem::path resolvedPath,
-        FilesystemAccess access)
+        FilesystemAccess access,
+        BrokeredPathScope scope)
         : resolvedPath_(std::move(resolvedPath)),
-          access_(access) {}
+          access_(access),
+          scope_(scope) {}
 
     std::filesystem::path resolvedPath_;
     FilesystemAccess access_{FilesystemAccess::Read};
+    BrokeredPathScope scope_{BrokeredPathScope::SingleOperation};
 };
 
 struct FilesystemAuthorization {
@@ -81,6 +106,12 @@ public:
     [[nodiscard]] FilesystemAuthorization authorizePath(
         const std::filesystem::path& requestedPath,
         FilesystemAccess access) const;
+
+    [[nodiscard]] FilesystemAuthorization authorizeReadOnlyPath(
+        const std::filesystem::path& requestedPath) const;
+
+    [[nodiscard]] FilesystemAuthorization authorizeMutableRoot(
+        const std::filesystem::path& requestedPath) const;
 
     [[nodiscard]] bool revalidate(
         const FilesystemDecision& decision) const;

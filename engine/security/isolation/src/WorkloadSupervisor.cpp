@@ -16,13 +16,18 @@ LaunchResult WorkloadSupervisor::launch(
         workload.readOnlyPaths.end(),
         [](const BrokeredFilesystemPath& path) {
             return !path.valid() ||
-                   path.access() != FilesystemAccess::Read;
+                   path.scope() != BrokeredPathScope::ReadOnly ||
+                   !path.allows(FilesystemAccess::Read);
         });
 
     if (workload.workloadId.empty() ||
         workload.executable.empty() ||
         !workload.sandboxRoot.valid() ||
-        workload.sandboxRoot.access() != FilesystemAccess::Write ||
+        workload.sandboxRoot.scope() != BrokeredPathScope::MutableRoot ||
+        !workload.sandboxRoot.allows(FilesystemAccess::Read) ||
+        !workload.sandboxRoot.allows(FilesystemAccess::Write) ||
+        !workload.sandboxRoot.allows(FilesystemAccess::Create) ||
+        !workload.sandboxRoot.allows(FilesystemAccess::Remove) ||
         invalidReadOnlyPath) {
         return LaunchResult{LaunchStatus::RejectedInvalidWorkload, {}};
     }

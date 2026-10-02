@@ -184,9 +184,11 @@ int main(int argc, char** argv) {
     FilesystemBroker broker(std::move(filesystemPolicy));
 
     const auto writableRoot =
-        broker.authorizePath(root, FilesystemAccess::Write);
+        broker.authorizeMutableRoot(root);
     TRILLION_TEST_CHECK(writableRoot.decision.allowed);
     TRILLION_TEST_CHECK(writableRoot.path.valid());
+    TRILLION_TEST_CHECK(
+        writableRoot.path.scope() == BrokeredPathScope::MutableRoot);
     TRILLION_TEST_CHECK(broker.revalidate(writableRoot.path));
 
     setProbeSecret();

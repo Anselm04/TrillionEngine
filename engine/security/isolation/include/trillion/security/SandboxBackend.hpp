@@ -12,11 +12,13 @@ struct WorkloadSpec {
     std::string workloadId;
     std::string executable;
 
-    // Writable filesystem space owned by this workload. The path must be
-    // issued by FilesystemBroker with Write access before a backend can use it.
+    // Writable workload-owned directory. This must be a MutableRoot token
+    // issued by FilesystemBroker only after explicit read/write/create/remove
+    // grants have all been verified.
     BrokeredFilesystemPath sandboxRoot;
 
-    // Additional read-only paths issued by FilesystemBroker with Read access.
+    // Additional read-only paths. These must be ReadOnly tokens issued by
+    // FilesystemBroker from explicit read grants.
     std::vector<BrokeredFilesystemPath> readOnlyPaths;
 };
 

@@ -68,13 +68,17 @@ int main() {
     FilesystemBroker broker(std::move(filesystemPolicy));
 
     const auto writable =
-        broker.authorizePath(sandboxRoot, FilesystemAccess::Write);
+        broker.authorizeMutableRoot(sandboxRoot);
     const auto readOnly =
-        broker.authorizePath(readOnlyRoot, FilesystemAccess::Read);
+        broker.authorizeReadOnlyPath(readOnlyRoot);
     TRILLION_TEST_CHECK(writable.decision.allowed);
     TRILLION_TEST_CHECK(writable.path.valid());
+    TRILLION_TEST_CHECK(
+        writable.path.scope() == BrokeredPathScope::MutableRoot);
     TRILLION_TEST_CHECK(readOnly.decision.allowed);
     TRILLION_TEST_CHECK(readOnly.path.valid());
+    TRILLION_TEST_CHECK(
+        readOnly.path.scope() == BrokeredPathScope::ReadOnly);
 
     {
         FakeBackend backend;
@@ -153,6 +157,34 @@ int main() {
 
         const auto result = supervisor.launch(
             wrongAccess,
+            IsolationPolicy::pitBullDefault());
+
+        TRILLION_TEST_CHECK(
+            result.status == LaunchStatus::RejectedInvalidWorkload);
+        TRILLION_TEST_CHECK(!backend.launched);
+    }
+
+    {
+        FakeBackend backend;
+        backend.caps.enforced = IsolationPolicy::pitBullDefault().required;
+        WorkloadSupervisor supervisor(backend);
+
+        const auto singleWrite =
+            broker.authorizePath(
+                sandboxRoot,
+                FilesystemAccess::Write);
+        TRILLION_TEST_CHECK(singleWrite.path.valid());
+        TRILLION_TEST_CHECK(
+            singleWrite.path.scope() ==
+            BrokeredPathScope::SingleOperation);
+
+        WorkloadSpec insufficientScope;
+        insufficientScope.workloadId = "partner.renderer";
+        insufficientScope.executable = "/sandbox/adapter";
+        insufficientScope.sandboxRoot = singleWrite.path;
+
+        const auto result = supervisor.launch(
+            insufficientScope,
             IsolationPolicy::pitBullDefault());
 
         TRILLION_TEST_CHECK(

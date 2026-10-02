@@ -71,6 +71,14 @@ bool grantAllows(
     return false;
 }
 
+bool grantAllowsMutableRoot(
+    const FilesystemGrant& grant) noexcept {
+    return grant.allowRead &&
+           grant.allowWrite &&
+           grant.allowCreate &&
+           grant.allowRemove;
+}
+
 const FilesystemGrant* findMostSpecificGrant(
     const FilesystemPolicy& policy,
     const std::filesystem::path& resolvedPath) noexcept {
@@ -90,6 +98,15 @@ const FilesystemGrant* findMostSpecificGrant(
     }
 
     return matchingGrant;
+}
+
+FilesystemAuthorization deniedAuthorization(
+    FilesystemDecision decision,
+    const char* reason) {
+    decision.allowed = false;
+    decision.resolvedPath.clear();
+    decision.reason = reason;
+    return FilesystemAuthorization{std::move(decision), {}};
 }
 
 } // namespace
@@ -203,18 +220,89 @@ FilesystemAuthorization FilesystemBroker::authorizePath(
         findMostSpecificGrant(policy_, decision.resolvedPath);
     if (matchingGrant == nullptr ||
         !grantAllows(*matchingGrant, access)) {
-        decision.reason =
-            "sandbox path requires an explicit filesystem grant";
+        return deniedAuthorization(
+            std::move(decision),
+            "brokered path requires an explicit filesystem grant");
+    }
+
+    const auto resolvedPath = decision.resolvedPath;
+    return FilesystemAuthorization{
+        std::move(decision),
+        BrokeredFilesystemPath{
+            resolvedPath,
+            access,
+            BrokeredPathScope::SingleOperation
+        }
+    };
+}
+
+FilesystemAuthorization FilesystemBroker::authorizeReadOnlyPath(
+    const std::filesystem::path& requestedPath) const {
+    auto decision = authorize(requestedPath, FilesystemAccess::Read);
+    if (!decision.allowed || decision.resolvedPath.empty()) {
         return FilesystemAuthorization{
             std::move(decision),
             {}
         };
     }
 
+    const auto* matchingGrant =
+        findMostSpecificGrant(policy_, decision.resolvedPath);
+    if (matchingGrant == nullptr ||
+        !matchingGrant->allowRead) {
+        return deniedAuthorization(
+            std::move(decision),
+            "read-only path requires an explicit read grant");
+    }
+
     const auto resolvedPath = decision.resolvedPath;
     return FilesystemAuthorization{
         std::move(decision),
-        BrokeredFilesystemPath{resolvedPath, access}
+        BrokeredFilesystemPath{
+            resolvedPath,
+            FilesystemAccess::Read,
+            BrokeredPathScope::ReadOnly
+        }
+    };
+}
+
+FilesystemAuthorization FilesystemBroker::authorizeMutableRoot(
+    const std::filesystem::path& requestedPath) const {
+    auto decision = authorize(requestedPath, FilesystemAccess::Write);
+    if (!decision.allowed || decision.resolvedPath.empty()) {
+        return FilesystemAuthorization{
+            std::move(decision),
+            {}
+        };
+    }
+
+    const auto* matchingGrant =
+        findMostSpecificGrant(policy_, decision.resolvedPath);
+    if (matchingGrant == nullptr ||
+        !grantAllowsMutableRoot(*matchingGrant)) {
+        return deniedAuthorization(
+            std::move(decision),
+            "mutable root requires explicit read/write/create/remove grants");
+    }
+
+    std::error_code error;
+    if (!std::filesystem::is_directory(
+            decision.resolvedPath,
+            error) ||
+        error) {
+        return deniedAuthorization(
+            std::move(decision),
+            "mutable root must resolve to an existing directory");
+    }
+
+    const auto resolvedPath = decision.resolvedPath;
+    return FilesystemAuthorization{
+        std::move(decision),
+        BrokeredFilesystemPath{
+            resolvedPath,
+            FilesystemAccess::Write,
+            BrokeredPathScope::MutableRoot
+        }
     };
 }
 
@@ -239,9 +327,22 @@ bool FilesystemBroker::revalidate(
         return false;
     }
 
-    const auto current = authorizePath(path.path(), path.access());
+    FilesystemAuthorization current;
+    switch (path.scope()) {
+        case BrokeredPathScope::SingleOperation:
+            current = authorizePath(path.path(), path.access());
+            break;
+        case BrokeredPathScope::ReadOnly:
+            current = authorizeReadOnlyPath(path.path());
+            break;
+        case BrokeredPathScope::MutableRoot:
+            current = authorizeMutableRoot(path.path());
+            break;
+    }
+
     return current.decision.allowed &&
            current.path.valid() &&
+           current.path.scope() == path.scope() &&
            current.path.path() == path.path();
 }
 

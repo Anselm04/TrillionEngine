@@ -68,11 +68,19 @@ int main() {
     TRILLION_TEST_CHECK(broker.revalidate(createDecision));
 
     const auto writableRoot =
-        broker.authorizePath(allowed, FilesystemAccess::Write);
+        broker.authorizeMutableRoot(allowed);
     TRILLION_TEST_CHECK(writableRoot.decision.allowed);
     TRILLION_TEST_CHECK(writableRoot.path.valid());
     TRILLION_TEST_CHECK(
-        writableRoot.path.access() == FilesystemAccess::Write);
+        writableRoot.path.scope() == BrokeredPathScope::MutableRoot);
+    TRILLION_TEST_CHECK(
+        writableRoot.path.allows(FilesystemAccess::Read));
+    TRILLION_TEST_CHECK(
+        writableRoot.path.allows(FilesystemAccess::Write));
+    TRILLION_TEST_CHECK(
+        writableRoot.path.allows(FilesystemAccess::Create));
+    TRILLION_TEST_CHECK(
+        writableRoot.path.allows(FilesystemAccess::Remove));
     TRILLION_TEST_CHECK(broker.revalidate(writableRoot.path));
 
     TRILLION_TEST_CHECK(
@@ -110,6 +118,21 @@ int main() {
         !broker.authorize(
             readOnly / "reference.dat",
             FilesystemAccess::Write).allowed);
+
+    const auto readOnlyToken =
+        broker.authorizeReadOnlyPath(readOnly);
+    TRILLION_TEST_CHECK(readOnlyToken.decision.allowed);
+    TRILLION_TEST_CHECK(readOnlyToken.path.valid());
+    TRILLION_TEST_CHECK(
+        readOnlyToken.path.scope() == BrokeredPathScope::ReadOnly);
+    TRILLION_TEST_CHECK(
+        readOnlyToken.path.allows(FilesystemAccess::Read));
+    TRILLION_TEST_CHECK(
+        !readOnlyToken.path.allows(FilesystemAccess::Write));
+    TRILLION_TEST_CHECK(
+        !readOnlyToken.path.allows(FilesystemAccess::Create));
+    TRILLION_TEST_CHECK(
+        !readOnlyToken.path.allows(FilesystemAccess::Remove));
 
     const auto traversal =
         allowed / ".." / "outside" / "escape.dat";
@@ -248,6 +271,21 @@ int main() {
         rejectedDuplicateCanonicalRoot = true;
     }
     TRILLION_TEST_CHECK(rejectedDuplicateCanonicalRoot);
+
+    FilesystemPolicy writeOnlyRootPolicy;
+    writeOnlyRootPolicy.grants.push_back({
+        outside,
+        true,
+        true,
+        false,
+        false
+    });
+    FilesystemBroker writeOnlyRootBroker(
+        std::move(writeOnlyRootPolicy));
+    const auto insufficientMutableRoot =
+        writeOnlyRootBroker.authorizeMutableRoot(outside);
+    TRILLION_TEST_CHECK(!insufficientMutableRoot.decision.allowed);
+    TRILLION_TEST_CHECK(!insufficientMutableRoot.path.valid());
 
     FilesystemPolicy defaultAllowPolicy;
     defaultAllowPolicy.denyByDefault = false;

@@ -47,6 +47,20 @@ int main() {
 
     {
         auto manifest = validPartnerManifest();
+        manifest.packageDigestSha256 = "not-a-valid-digest";
+        const auto decision = gatekeeper.evaluate(manifest, policy);
+        TRILLION_TEST_CHECK(!decision.allowed);
+    }
+
+    {
+        auto manifest = validPartnerManifest();
+        manifest.revocationId.clear();
+        const auto decision = gatekeeper.evaluate(manifest, policy);
+        TRILLION_TEST_CHECK(!decision.allowed);
+    }
+
+    {
+        auto manifest = validPartnerManifest();
         manifest.requestedCapabilities.push_back(Capability::SigningAuthority);
         const auto decision = gatekeeper.evaluate(manifest, policy);
         TRILLION_TEST_CHECK(!decision.allowed);

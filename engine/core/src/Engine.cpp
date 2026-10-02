@@ -184,8 +184,12 @@ double Engine::fixedDeltaSeconds() const noexcept {
     return fixedDeltaSeconds_;
 }
 
-const ModuleRegistry& Engine::modules() const noexcept {
-    return modules_;
+std::size_t Engine::moduleCount() const noexcept {
+    return modules_.size();
+}
+
+const Module* Engine::findModule(std::string_view name) const noexcept {
+    return modules_.find(name);
 }
 
 void Engine::recordFailure(

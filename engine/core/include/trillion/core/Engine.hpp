@@ -2,6 +2,7 @@
 
 #include "trillion/core/ModuleRegistry.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <functional>
@@ -60,7 +61,9 @@ public:
     [[nodiscard]] std::exception_ptr lastException() const noexcept;
     [[nodiscard]] std::uint64_t frameNumber() const noexcept;
     [[nodiscard]] double fixedDeltaSeconds() const noexcept;
-    [[nodiscard]] const ModuleRegistry& modules() const noexcept;
+    [[nodiscard]] std::size_t moduleCount() const noexcept;
+    [[nodiscard]] const Module*
+    findModule(std::string_view name) const noexcept;
 
 private:
     void performStop() noexcept;

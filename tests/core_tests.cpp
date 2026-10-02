@@ -12,8 +12,12 @@
 
 namespace {
 
-static_assert(std::is_const_v<std::remove_reference_t<
-    decltype(std::declval<const trillion::core::Engine&>().modules())>>);
+static_assert(
+    !std::is_default_constructible_v<trillion::core::ModuleRegistry>);
+static_assert(std::is_same_v<
+    decltype(std::declval<const trillion::core::Engine&>().findModule(
+        std::declval<std::string_view>())),
+    const trillion::core::Module*>);
 
 struct Probe final : trillion::core::Module {
     bool started{false};
@@ -217,8 +221,8 @@ int main() {
     Probe* raw = probe.get();
 
     engine.addModule(std::move(probe));
-    TRILLION_TEST_CHECK(engine.modules().size() == 1);
-    TRILLION_TEST_CHECK(engine.modules().find("Probe") == raw);
+    TRILLION_TEST_CHECK(engine.moduleCount() == 1);
+    TRILLION_TEST_CHECK(engine.findModule("Probe") == raw);
 
     engine.start();
     TRILLION_TEST_CHECK(engine.running());
@@ -421,7 +425,7 @@ int main() {
         TRILLION_TEST_CHECK(
             reentrantRaw->registrationRejected);
         TRILLION_TEST_CHECK(
-            reentrantEngine.modules().size() == 1);
+            reentrantEngine.moduleCount() == 1);
         reentrantEngine.stop();
     }
 

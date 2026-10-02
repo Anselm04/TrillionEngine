@@ -1,6 +1,6 @@
 #include "trillion/core/foundation/ConsolePlatformAdapter.hpp"
+#include "../../../../tests/TestSupport.hpp"
 
-#include <cassert>
 #include <string>
 
 namespace {
@@ -104,33 +104,33 @@ void testDescriptors() {
     const auto playStation = makePlayStationAdapterDescriptor();
     const auto nintendo = makeNintendoAdapterDescriptor();
 
-    assert(xbox.validate());
-    assert(playStation.validate());
-    assert(nintendo.validate());
+    TRILLION_TEST_CHECK(xbox.validate());
+    TRILLION_TEST_CHECK(playStation.validate());
+    TRILLION_TEST_CHECK(nintendo.validate());
 
-    assert(xbox.family == ConsoleFamily::Xbox);
-    assert(playStation.family == ConsoleFamily::PlayStation);
-    assert(nintendo.family == ConsoleFamily::Nintendo);
+    TRILLION_TEST_CHECK(xbox.family == ConsoleFamily::Xbox);
+    TRILLION_TEST_CHECK(playStation.family == ConsoleFamily::PlayStation);
+    TRILLION_TEST_CHECK(nintendo.family == ConsoleFamily::Nintendo);
 
-    assert(xbox.certification == ConsoleCertificationState::SdkRequired);
-    assert(playStation.certification == ConsoleCertificationState::SdkRequired);
-    assert(nintendo.certification == ConsoleCertificationState::SdkRequired);
+    TRILLION_TEST_CHECK(xbox.certification == ConsoleCertificationState::SdkRequired);
+    TRILLION_TEST_CHECK(playStation.certification == ConsoleCertificationState::SdkRequired);
+    TRILLION_TEST_CHECK(nintendo.certification == ConsoleCertificationState::SdkRequired);
 
-    assert(xbox.stableId != playStation.stableId);
-    assert(playStation.stableId != nintendo.stableId);
-    assert(xbox.stableId != nintendo.stableId);
+    TRILLION_TEST_CHECK(xbox.stableId != playStation.stableId);
+    TRILLION_TEST_CHECK(playStation.stableId != nintendo.stableId);
+    TRILLION_TEST_CHECK(xbox.stableId != nintendo.stableId);
 }
 
 void testLifecycleRequiresOfficialBinding() {
     TestConsoleAdapter adapter(makeXboxAdapterDescriptor());
 
-    assert(adapter.target().validate());
-    assert(!adapter.initializePlatformServices());
+    TRILLION_TEST_CHECK(adapter.target().validate());
+    TRILLION_TEST_CHECK(!adapter.initializePlatformServices());
 
     ConsoleSdkBinding incomplete{
         .family = ConsoleFamily::Xbox
     };
-    assert(!adapter.bindOfficialSdk(incomplete));
+    TRILLION_TEST_CHECK(!adapter.bindOfficialSdk(incomplete));
 
     ConsoleSdkBinding complete{
         .family = ConsoleFamily::Xbox,
@@ -138,11 +138,11 @@ void testLifecycleRequiresOfficialBinding() {
         .sdkVersion = "approved-version",
         .toolchainId = "official-toolchain"
     };
-    assert(adapter.bindOfficialSdk(complete));
-    assert(adapter.initializePlatformServices());
-    assert(adapter.suspendPlatformServices());
-    assert(adapter.resumePlatformServices());
-    assert(adapter.shutdownPlatformServices());
+    TRILLION_TEST_CHECK(adapter.bindOfficialSdk(complete));
+    TRILLION_TEST_CHECK(adapter.initializePlatformServices());
+    TRILLION_TEST_CHECK(adapter.suspendPlatformServices());
+    TRILLION_TEST_CHECK(adapter.resumePlatformServices());
+    TRILLION_TEST_CHECK(adapter.shutdownPlatformServices());
 }
 
 void testAllFamiliesUseSameCoreSocket() {
@@ -157,9 +157,9 @@ void testAllFamiliesUseSameCoreSocket() {
     };
 
     for (const auto* adapter : adapters) {
-        assert(adapter->descriptor().validate());
-        assert(adapter->target().deviceClass == DeviceClass::Console);
-        assert(adapter->descriptor().adapterApiVersion.major == 1U);
+        TRILLION_TEST_CHECK(adapter->descriptor().validate());
+        TRILLION_TEST_CHECK(adapter->target().deviceClass == DeviceClass::Console);
+        TRILLION_TEST_CHECK(adapter->descriptor().adapterApiVersion.major == 1U);
     }
 }
 

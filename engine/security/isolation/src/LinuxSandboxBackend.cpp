@@ -78,17 +78,10 @@ std::uint64_t handledFilesystemAccess(int abi) {
     return access;
 }
 
-std::uint64_t readOnlyDirectoryAccess(int abi) {
-    std::uint64_t access =
-        LANDLOCK_ACCESS_FS_EXECUTE |
-        LANDLOCK_ACCESS_FS_READ_FILE |
-        LANDLOCK_ACCESS_FS_READ_DIR;
-#ifdef LANDLOCK_ACCESS_FS_REFER
-    if (abi >= 2) {
-        access |= LANDLOCK_ACCESS_FS_REFER;
-    }
-#endif
-    return access;
+std::uint64_t readOnlyDirectoryAccess(int /*abi*/) {
+    return LANDLOCK_ACCESS_FS_EXECUTE |
+           LANDLOCK_ACCESS_FS_READ_FILE |
+           LANDLOCK_ACCESS_FS_READ_DIR;
 }
 
 std::uint64_t readOnlyFileAccess() {

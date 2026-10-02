@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TrillionEngine Third-Party Revocation List",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "issued_at", "entries"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "issued_at": {"type": "string", "format": "date-time"},
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["scope", "value", "severity", "reason_code"],
+        "properties": {
+          "scope": {"enum": ["adapter-id", "package-digest", "revocation-id"]},
+          "value": {"type": "string", "minLength": 1},
+          "severity": {"enum": ["critical", "high", "controlled-deprecation"]},
+          "reason_code": {"type": "string", "minLength": 1},
+          "replacement_adapter_id": {"type": ["string", "null"]},
+          "effective_at": {"type": ["string", "null"], "format": "date-time"}
+        }
+      }
+    }
+  }
+}

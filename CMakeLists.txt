@@ -57,6 +57,17 @@ trillion_enable_warnings(trillion_domains)
 
 add_subdirectory(engine/domains/01_core_runtime)
 
+add_library(trillion_third_party_boundary STATIC
+    engine/integrations/third_party/src/Gatekeeper.cpp
+)
+target_include_directories(trillion_third_party_boundary
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/engine/integrations/third_party/include>
+        $<INSTALL_INTERFACE:include>
+)
+target_compile_features(trillion_third_party_boundary PUBLIC cxx_std_20)
+trillion_enable_warnings(trillion_third_party_boundary)
+
 add_executable(trillion_sandbox apps/sandbox/main.cpp)
 target_link_libraries(trillion_sandbox PRIVATE trillion_core trillion_platform trillion_domains)
 trillion_enable_warnings(trillion_sandbox)
@@ -76,4 +87,10 @@ if(TRILLION_BUILD_TESTS)
     target_link_libraries(trillion_domain_registry_tests PRIVATE trillion_domains)
     trillion_enable_warnings(trillion_domain_registry_tests)
     add_test(NAME trillion_domain_registry_tests COMMAND trillion_domain_registry_tests)
+
+    add_executable(trillion_third_party_boundary_tests tests/third_party_boundary_tests.cpp)
+    target_link_libraries(trillion_third_party_boundary_tests PRIVATE trillion_third_party_boundary)
+    target_include_directories(trillion_third_party_boundary_tests PRIVATE tests)
+    trillion_enable_warnings(trillion_third_party_boundary_tests)
+    add_test(NAME trillion_third_party_boundary_tests COMMAND trillion_third_party_boundary_tests)
 endif()

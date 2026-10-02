@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "engine": "TrillionEngine",
+  "default_execution_mode": "out-of-process-sandbox",
+  "trust_principle": "Third-party identity or commercial status never implies engine authority.",
+  "required_package_evidence": [
+    "immutable package digest",
+    "verified signature",
+    "verified build provenance",
+    "SBOM",
+    "vulnerability scan",
+    "license/commercial approval",
+    "API compatibility evidence",
+    "revocation identifier"
+  ],
+  "never_directly_grant": [
+    "secret-store",
+    "signing-authority",
+    "recovery-control",
+    "payment-credentials",
+    "owner-identity",
+    "repository-administration",
+    "host-process-memory",
+    "arbitrary-host-execution"
+  ],
+  "brokered_capabilities": [
+    "logging",
+    "telemetry-submit",
+    "project-asset-read",
+    "derived-asset-write",
+    "network",
+    "gpu",
+    "audio",
+    "input",
+    "cloud",
+    "commerce"
+  ],
+  "in_process_rule": "In-process third-party native code is denied by default. A certified integration requires explicit exception approval, signature/provenance verification and narrowly scoped capability review.",
+  "revocation": {
+    "keys": [
+      "adapter-id",
+      "package-digest",
+      "revocation-id"
+    ],
+    "critical_response": "immediate quarantine/deny",
+    "noncritical_response": "graceful deprecation window where safe"
+  },
+  "availability_rule": "Do not require a remote certification server check on every startup. Use locally verifiable signed package evidence and a cached signed revocation policy so transient provider outages do not unnecessarily disable legitimate integrations."
+}

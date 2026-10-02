@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "engine": "TrillionEngine",
+  "profile": "pit-bull-default",
+  "execution": {
+    "default": "out-of-process",
+    "inherit_environment": false,
+    "inherit_secrets": false,
+    "inherit_owner_credentials": false,
+    "inherit_signing_material": false,
+    "inherit_recovery_credentials": false,
+    "direct_engine_memory_access": false,
+    "arbitrary_child_processes": false,
+    "direct_host_shell": false
+  },
+  "filesystem": {
+    "default": "deny",
+    "project_assets": "brokered-read",
+    "derived_outputs": "brokered-write",
+    "engine_source": "deny",
+    "credential_locations": "deny",
+    "recovery_material": "deny"
+  },
+  "network": {
+    "default": "deny",
+    "mode": "brokered-allowlist",
+    "raw_socket_access": false
+  },
+  "resources": {
+    "cpu_limit_required": true,
+    "memory_limit_required": true,
+    "execution_timeout_required": true,
+    "output_quota_required": true
+  },
+  "ipc": {
+    "mode": "versioned-broker-protocol",
+    "capability_check_per_session": true,
+    "reject_unknown_messages": true,
+    "size_limits_required": true,
+    "rate_limits_required": true
+  },
+  "failure": {
+    "adapter_crash_must_not_crash_engine": true,
+    "adapter_timeout_must_be_recoverable": true,
+    "quarantine_on_integrity_failure": true,
+    "fallback_adapter_supported": true
+  },
+  "platform_rule": "OS-specific sandbox backends may strengthen this profile but must not weaken its default-deny invariants."
+}

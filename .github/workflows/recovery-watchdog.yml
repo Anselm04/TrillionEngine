@@ -1,0 +1,110 @@
+name: TrillionEngine Recovery Watchdog
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+concurrency:
+  group: trillionengine-recovery-watchdog
+  cancel-in-progress: false
+
+jobs:
+  recovery-health:
+    name: Detect silent recovery failures
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Check recovery workflow health
+        id: health
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          now="$(date -u +%s)"
+          max_age=$((27 * 60 * 60))
+          unhealthy=0
+          report=""
+
+          check_workflow() {
+            workflow="$1"
+            label="$2"
+
+            json="$(gh api "/repos/$repo/actions/workflows/$workflow/runs?branch=main&per_page=20")"
+            latest_status="$(jq -r '.workflow_runs[0].status // "missing"' <<<"$json")"
+            latest_conclusion="$(jq -r '.workflow_runs[0].conclusion // "none"' <<<"$json")"
+            latest_sha="$(jq -r '.workflow_runs[0].head_sha // "missing"' <<<"$json")"
+
+            success_time="$(jq -r '[.workflow_runs[] | select(.conclusion=="success")][0].updated_at // empty' <<<"$json")"
+            if [ -z "$success_time" ]; then
+              unhealthy=1
+              report+="$label: no successful recovery run found; latest=$latest_status/$latest_conclusion sha=$latest_sha"$'\n'
+              return
+            fi
+
+            success_epoch="$(date -u -d "$success_time" +%s)"
+            age=$((now - success_epoch))
+            if [ "$age" -gt "$max_age" ]; then
+              unhealthy=1
+              report+="$label: last successful recovery evidence is stale (${age}s); latest=$latest_status/$latest_conclusion sha=$latest_sha"$'\n'
+            elif [ "$latest_status" = "completed" ] && [ "$latest_conclusion" != "success" ]; then
+              unhealthy=1
+              report+="$label: latest run failed ($latest_conclusion) at $latest_sha"$'\n'
+            else
+              report+="$label: healthy; latest=$latest_status/$latest_conclusion sha=$latest_sha"$'\n'
+            fi
+          }
+
+          check_workflow "recovery-repository.yml" "Repository recovery"
+          check_workflow "recovery-metadata.yml" "Metadata recovery"
+          check_workflow "recovery-artifacts.yml" "Known-good artifact recovery"
+
+          {
+            echo "unhealthy=$unhealthy"
+            echo "report<<EOF"
+            printf '%s' "$report"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Open or update recovery incident
+        if: steps.health.outputs.unhealthy == '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          title="[Recovery Watchdog] TrillionEngine recovery coverage is unhealthy"
+          body="$(cat <<'EOF'
+          Automated recovery monitoring found a stale or failed recovery control.
+
+          ${{ steps.health.outputs.report }}
+
+          Treat this as a recovery incident until a fresh successful recovery run proves the affected control again.
+          EOF
+          )"
+
+          number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$title in:title" --json number,title --jq '.[] | select(.title=="'"$title"'") | .number' | head -n1)"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi
+
+          exit 1
+
+      - name: Close resolved watchdog incident
+        if: steps.health.outputs.unhealthy == '0'
+        shell: bash
+        run: |
+          set -euo pipefail
+          title="[Recovery Watchdog] TrillionEngine recovery coverage is unhealthy"
+          number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$title in:title" --json number,title --jq '.[] | select(.title=="'"$title"'") | .number' | head -n1)"
+          if [ -n "$number" ]; then
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Fresh recovery evidence is healthy again. Closing automatically."
+          fi

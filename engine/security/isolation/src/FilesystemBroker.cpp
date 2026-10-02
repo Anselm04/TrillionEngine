@@ -302,11 +302,12 @@ FilesystemAuthorization FilesystemBroker::authorizePath(
             "brokered path requires an explicit filesystem grant");
     }
 
-    const auto identity = readObjectIdentity(decision.resolvedPath);
+    const auto resolvedPath = decision.resolvedPath;
+    const auto identity = readObjectIdentity(resolvedPath);
     return FilesystemAuthorization{
         std::move(decision),
         BrokeredFilesystemPath{
-            decision.resolvedPath,
+            resolvedPath,
             access,
             BrokeredPathScope::SingleOperation,
             identity.available,
@@ -343,7 +344,8 @@ FilesystemAuthorization FilesystemBroker::authorizeReadOnlyPath(
             "read-only path must resolve to an existing object");
     }
 
-    const auto identity = readObjectIdentity(decision.resolvedPath);
+    const auto resolvedPath = decision.resolvedPath;
+    const auto identity = readObjectIdentity(resolvedPath);
     if (!identity.available) {
         return deniedAuthorization(
             std::move(decision),
@@ -353,7 +355,7 @@ FilesystemAuthorization FilesystemBroker::authorizeReadOnlyPath(
     return FilesystemAuthorization{
         std::move(decision),
         BrokeredFilesystemPath{
-            decision.resolvedPath,
+            resolvedPath,
             FilesystemAccess::Read,
             BrokeredPathScope::ReadOnly,
             true,
@@ -392,7 +394,8 @@ FilesystemAuthorization FilesystemBroker::authorizeMutableRoot(
             "mutable root must resolve to an existing directory");
     }
 
-    const auto identity = readObjectIdentity(decision.resolvedPath);
+    const auto resolvedPath = decision.resolvedPath;
+    const auto identity = readObjectIdentity(resolvedPath);
     if (!identity.available) {
         return deniedAuthorization(
             std::move(decision),
@@ -402,7 +405,7 @@ FilesystemAuthorization FilesystemBroker::authorizeMutableRoot(
     return FilesystemAuthorization{
         std::move(decision),
         BrokeredFilesystemPath{
-            decision.resolvedPath,
+            resolvedPath,
             FilesystemAccess::Write,
             BrokeredPathScope::MutableRoot,
             true,

@@ -9,6 +9,9 @@ on:
     paths:
       - '.github/workflows/**'
       - 'recovery/**'
+      - 'security/main-branch-protection.json'
+      - 'docs/MAIN_BRANCH_PROTECTION.md'
+      - 'scripts/apply-main-branch-protection.sh'
 
 permissions:
   contents: read
@@ -23,17 +26,55 @@ jobs:
       GH_TOKEN: ${{ github.token }}
 
     steps:
+      - name: Checkout governance policy
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
       - name: Inspect default branch protection signal
         id: inspect
         shell: bash
         run: |
           set -euo pipefail
           repo="$GITHUB_REPOSITORY"
-          protected="$(gh api "/repos/$repo/branches/main" --jq '.protected')"
+          branch_json="$(gh api "/repos/$repo/branches/main")"
+          protected="$(jq -r '.protected' <<<"$branch_json")"
           echo "protected=$protected" >> "$GITHUB_OUTPUT"
 
           if [ "$protected" != "true" ]; then
             echo "::error::main is not protected. Required security/recovery checks cannot be enforced against direct pushes."
+            exit 1
+          fi
+
+          mapfile -t required < <(
+            python3 - <<'PY'
+          import json
+          policy = json.load(open("security/main-branch-protection.json", encoding="utf-8"))
+          for context in policy["required_status_checks"]["contexts"]:
+              print(context)
+          PY
+          )
+
+          mapfile -t actual < <(
+            jq -r '.protection.required_status_checks.contexts[]?' <<<"$branch_json"
+          )
+
+          missing=()
+          for context in "${required[@]}"; do
+            found=false
+            for active in "${actual[@]}"; do
+              if [ "$context" = "$active" ]; then
+                found=true
+                break
+              fi
+            done
+            if [ "$found" != "true" ]; then
+              missing+=("$context")
+            fi
+          done
+
+          if [ "${#missing[@]}" -ne 0 ]; then
+            printf '::error::main protection is missing required checks: %s\n' "${missing[*]}"
             exit 1
           fi
 
@@ -43,7 +84,7 @@ jobs:
         run: |
           set -euo pipefail
           title="[Security Governance] Protect main and require verification checks"
-          body="The automated governance check found that the default branch is not protected. Configure GitHub branch protection or a ruleset so changes cannot bypass review and required CI/security/recovery checks. This requires repository administration authority and cannot be safely simulated in source code."
+          body="The automated governance check found that main is unprotected or is missing one or more required verification checks from security/main-branch-protection.json. Apply the repository administration policy so direct pushes, force pushes, deletions, and CI bypasses cannot defeat the security gate."
 
           number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$title in:title" --json number,title --jq '.[] | select(.title=="'"$title"'") | .number' | head -n1)"
           if [ -n "$number" ]; then

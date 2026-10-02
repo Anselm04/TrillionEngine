@@ -1,52 +1,36 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "engine": "TrillionEngine",
-  "policy": "Every third-party runtime, build, CI, SDK, plugin, package, toolchain, model, service, or binary dependency must be registered before production dependence.",
+  "policy": "Trusted engine/runtime source is first-party only. Build and platform tools are external boundary tools, not engine runtime dependencies.",
   "runtime_dependencies": [],
-  "build_dependencies": [
+  "vendored_dependencies": [],
+  "external_security_dependencies": [],
+  "external_observability_dependencies": [],
+  "boundary_tools": [
     {
       "name": "CMake",
-      "type": "build-tool",
-      "source": "system/toolchain",
-      "version_policy": "minimum defined by repository CMake configuration; CI versions recorded in build evidence",
-      "production_runtime_dependency": false
+      "type": "build-orchestration",
+      "boundary": "build-host",
+      "included_in_engine_runtime": false
     },
     {
-      "name": "platform C++20 compiler",
+      "name": "platform C++20 compiler/linker",
       "type": "compiler-toolchain",
-      "source": "platform/CI toolchain",
-      "version_policy": "supported compiler identity recorded by build/recovery evidence",
-      "production_runtime_dependency": false
+      "boundary": "build-host",
+      "included_in_engine_runtime": false
+    },
+    {
+      "name": "operating-system/platform SDK interfaces",
+      "type": "platform-interface",
+      "boundary": "host-platform",
+      "implementation_owned_by_trillionengine": false,
+      "adapter_implementation_owned_by_trillionengine": true,
+      "included_as_vendored_source": false
     }
   ],
-  "ci_actions": [
-    {
-      "name": "actions/checkout",
-      "policy": "must be pinned to a full immutable commit SHA"
-    },
-    {
-      "name": "actions/upload-artifact",
-      "policy": "must be pinned to a full immutable commit SHA"
-    },
-    {
-      "name": "github/codeql-action",
-      "policy": "must be pinned to a full immutable commit SHA"
-    },
-    {
-      "name": "actions/attest-build-provenance",
-      "policy": "must be pinned to a full immutable commit SHA and used only with least-required attestation permissions"
-    }
-  ],
-  "future_dependency_requirements": [
-    "origin and owner",
-    "exact version or immutable identity",
-    "license",
-    "integrity verification",
-    "security-update path",
-    "recovery/replacement path",
-    "supported platforms",
-    "whether it executes code during build or runtime",
-    "whether it receives secrets or privileged access",
-    "SBOM/provenance inclusion"
-  ]
+  "ci_infrastructure": {
+    "rule": "CI infrastructure may execute outside the engine source boundary but is not trusted as runtime or security authority.",
+    "github_actions_are_engine_runtime_dependencies": false
+  },
+  "future_change_rule": "Any proposal to introduce external source, runtime libraries, agents, SDK runtime components, or remote security authority requires an explicit owner architecture decision before implementation."
 }

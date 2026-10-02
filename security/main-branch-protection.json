@@ -21,7 +21,8 @@
       "Hardened Linux build",
       "Clang static analysis",
       "CodeQL / C++",
-      "Validate recovery foundation"
+      "Validate recovery foundation",
+      "Security posture invariants"
     ]
   },
   "pull_request": {

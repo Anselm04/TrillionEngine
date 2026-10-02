@@ -118,6 +118,10 @@ jobs:
             docs/SECURITY_THREAT_MODEL.md
             security/dependency-register.json
             security/supply-chain-policy.json
+            security/security-posture-contract.json
+            security/observability-boundary.json
+            scripts/verify_security_posture.py
+            .github/workflows/security-posture.yml
             recovery/recovery-contract.json
             recovery/security-recovery-requirements.json
             recovery/secret-inventory.json

@@ -127,6 +127,12 @@ jobs:
           test -s security/main-branch-protection.json
           test -s docs/MAIN_BRANCH_PROTECTION.md
           test -s scripts/apply-main-branch-protection.sh
+          test -s security/security-posture-contract.json
+          test -s security/observability-boundary.json
+          test -s scripts/verify_security_posture.py
+          test -s docs/SECURITY_POSTURE.md
+          test -s docs/SECURITY_OBSERVABILITY.md
+          test -s .github/workflows/security-posture.yml
           test -s third_party/BOUNDARY.md
           test -s schemas/third-party-adapter-manifest.schema.json
           test -s schemas/third-party-revocation-list.schema.json
@@ -135,6 +141,12 @@ jobs:
           test -s security/third-party-sandbox-profile.json
           test -s third_party/partner/certification-requirements.json
           test -s third_party/partner/registry.json
+
+      - name: Verify integrated security posture
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/verify_security_posture.py .
 
       - name: Enforce third-party one-way boundary
         shell: bash

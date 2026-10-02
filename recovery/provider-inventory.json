@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "providers": [
+    {
+      "id": "github-primary",
+      "class": "source-control",
+      "state": "configured",
+      "recoverable_assets": ["git-history", "branches", "tags", "workflow-source"],
+      "external_verification": ["branch-protection", "rulesets", "owner-access"]
+    },
+    {
+      "id": "github-actions-recovery-artifacts",
+      "class": "recovery-copy",
+      "state": "configured",
+      "failure_domain": "github",
+      "independent": false
+    },
+    {
+      "id": "offsite-a",
+      "class": "object-storage",
+      "state": "reserved",
+      "required_properties": ["separate-account-or-provider", "versioning", "immutable-retention", "writer-no-delete", "audit-logs"]
+    },
+    {
+      "id": "offsite-b",
+      "class": "object-storage",
+      "state": "reserved",
+      "required_properties": ["different-failure-domain-from-offsite-a", "versioning", "immutable-retention", "writer-no-delete", "audit-logs"]
+    },
+    {
+      "id": "future-database",
+      "class": "database",
+      "state": "reserved",
+      "required_properties": ["continuous-recovery-or-pitr", "encrypted-backups", "isolated-restore-drill", "schema-version-evidence"]
+    },
+    {
+      "id": "future-build-farm",
+      "class": "deployment-provider",
+      "state": "reserved",
+      "required_properties": ["declarative-reconstruction", "ephemeral-workers", "artifact-digest-identity", "isolated-secrets"]
+    },
+    {
+      "id": "future-observability",
+      "class": "observability",
+      "state": "reserved",
+      "required_properties": ["independent-security-alerts", "recovery-health-alerts", "incident-evidence-retention"]
+    }
+  ]
+}

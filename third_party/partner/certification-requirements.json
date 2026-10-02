@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "program": "TrillionEngine Certified Partner Program",
+  "certification_is_scoped": true,
+  "certification_is_versioned": true,
+  "certification_grants_privileged_engine_access": false,
+  "required_gates": [
+    "legal entity verified",
+    "technical contact verified",
+    "security contact verified",
+    "commercial/license review complete",
+    "adapter API compatibility verified",
+    "sandbox/capability model verified",
+    "package signature verified",
+    "build provenance verified",
+    "SBOM supplied",
+    "vulnerability scan passed",
+    "revocation and replacement path tested",
+    "supported platform matrix recorded",
+    "update and rollback behavior tested",
+    "support lifecycle and EOL policy recorded"
+  ],
+  "renewal": {
+    "required": true,
+    "trigger_events": [
+      "certification expiry",
+      "major adapter version",
+      "major engine API compatibility change",
+      "material security architecture change",
+      "ownership/acquisition change",
+      "critical vulnerability"
+    ]
+  },
+  "incident_response": {
+    "critical_security": "immediate quarantine pending verification",
+    "high_security": "restrict affected capabilities and require remediation",
+    "contractual_nonsecurity": "controlled migration/deprecation where safe",
+    "provider_outage": "do not revoke solely because certification service is unreachable"
+  }
+}

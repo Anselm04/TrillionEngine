@@ -122,7 +122,7 @@ bool grantSandboxPath(
     access.Trustee.TrusteeForm = TRUSTEE_IS_SID;
     access.Trustee.TrusteeType = TRUSTEE_IS_UNKNOWN;
     access.Trustee.ptstrName =
-        static_cast<LPWSTR>(appContainerSid);
+        reinterpret_cast<LPWSTR>(appContainerSid);
 
     PACL newDacl = nullptr;
     const DWORD aclResult = SetEntriesInAclW(

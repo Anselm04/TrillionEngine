@@ -3,6 +3,7 @@
 #include "trillion/core/ModuleRegistry.hpp"
 
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -57,6 +58,7 @@ public:
     [[nodiscard]] EngineLifecycleState state() const noexcept;
     [[nodiscard]] const std::optional<EngineFailure>&
     lastFailure() const noexcept;
+    [[nodiscard]] std::exception_ptr lastException() const noexcept;
     [[nodiscard]] std::uint64_t frameNumber() const noexcept;
     [[nodiscard]] double fixedDeltaSeconds() const noexcept;
     [[nodiscard]] ModuleRegistry& modules() noexcept;
@@ -74,6 +76,7 @@ private:
     ModuleRegistry modules_;
     EngineLifecycleState state_{EngineLifecycleState::Stopped};
     std::optional<EngineFailure> lastFailure_;
+    std::exception_ptr lastException_;
     std::uint64_t frameNumber_{0};
     double fixedDeltaSeconds_{0.0};
     bool stopRequested_{false};

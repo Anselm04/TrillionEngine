@@ -44,6 +44,26 @@ struct FailingProbe final : trillion::core::Module {
     void shutdown() noexcept override {}
 };
 
+struct FlakyStartupProbe final : trillion::core::Module {
+    std::uint32_t startupAttempts{0};
+    std::uint32_t shutdownCalls{0};
+
+    [[nodiscard]] std::string_view name() const noexcept override {
+        return "FlakyStartupProbe";
+    }
+
+    void startup() override {
+        ++startupAttempts;
+        if (startupAttempts == 1) {
+            throw std::runtime_error("first startup attempt fails");
+        }
+    }
+
+    void shutdown() noexcept override {
+        ++shutdownCalls;
+    }
+};
+
 struct DirtyRollbackProbe final : trillion::core::Module {
     bool started{false};
     bool shutdownAttempted{false};
@@ -326,6 +346,17 @@ int main() {
             "FailingProbe");
         TRILLION_TEST_CHECK(
             failingEngine.lastFailure()->relatedModuleName.empty());
+        TRILLION_TEST_CHECK(
+            failingEngine.lastException() != nullptr);
+
+        bool rethrewStartupCause = false;
+        try {
+            std::rethrow_exception(
+                failingEngine.lastException());
+        } catch (const std::runtime_error&) {
+            rethrewStartupCause = true;
+        }
+        TRILLION_TEST_CHECK(rethrewStartupCause);
 
         bool acceptedModuleAfterFailedStartup = true;
         try {
@@ -387,6 +418,39 @@ int main() {
         TRILLION_TEST_CHECK(
             dirtyShutdownEngine.lastFailure()->moduleName ==
             "DirtyShutdownProbe");
+        TRILLION_TEST_CHECK(
+            dirtyShutdownEngine.lastException() == nullptr);
+    }
+
+    {
+        Engine recoveryEngine;
+        auto flaky = std::make_unique<FlakyStartupProbe>();
+        FlakyStartupProbe* flakyRaw = flaky.get();
+        recoveryEngine.addModule(std::move(flaky));
+
+        bool firstStartFailed = false;
+        try {
+            recoveryEngine.start();
+        } catch (const std::runtime_error&) {
+            firstStartFailed = true;
+        }
+
+        TRILLION_TEST_CHECK(firstStartFailed);
+        TRILLION_TEST_CHECK(
+            recoveryEngine.lastFailure().has_value());
+        TRILLION_TEST_CHECK(
+            recoveryEngine.lastException() != nullptr);
+        TRILLION_TEST_CHECK(flakyRaw->startupAttempts == 1);
+
+        recoveryEngine.start();
+        TRILLION_TEST_CHECK(recoveryEngine.running());
+        TRILLION_TEST_CHECK(flakyRaw->startupAttempts == 2);
+        TRILLION_TEST_CHECK(
+            !recoveryEngine.lastFailure().has_value());
+        TRILLION_TEST_CHECK(
+            recoveryEngine.lastException() == nullptr);
+        recoveryEngine.stop();
+        TRILLION_TEST_CHECK(flakyRaw->shutdownCalls == 1);
     }
 
     {
@@ -470,6 +534,17 @@ int main() {
         TRILLION_TEST_CHECK(
             callbackEngine.lastFailure()->stage ==
             EngineFailureStage::Update);
+        TRILLION_TEST_CHECK(
+            callbackEngine.lastException() != nullptr);
+
+        bool rethrewUpdateCause = false;
+        try {
+            std::rethrow_exception(
+                callbackEngine.lastException());
+        } catch (const std::runtime_error&) {
+            rethrewUpdateCause = true;
+        }
+        TRILLION_TEST_CHECK(rethrewUpdateCause);
         callbackEngine.stop();
     }
 
@@ -507,6 +582,8 @@ int main() {
         TRILLION_TEST_CHECK(
             healthEngine.lastFailure()->moduleName ==
             "HealthProbe");
+        TRILLION_TEST_CHECK(
+            healthEngine.lastException() == nullptr);
     }
 
     {

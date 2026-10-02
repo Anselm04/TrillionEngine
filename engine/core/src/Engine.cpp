@@ -42,12 +42,14 @@ void Engine::start() {
     try {
         modules_.startupAll();
         lastFailure_.reset();
+        lastException_ = nullptr;
         state_ = EngineLifecycleState::Running;
 
         if (stopRequested_) {
             performStop();
         }
     } catch (...) {
+        lastException_ = std::current_exception();
         state_ = EngineLifecycleState::Stopped;
         stopRequested_ = false;
         const auto startupModule =
@@ -97,6 +99,7 @@ void Engine::performStop() noexcept {
     stopRequested_ = false;
 
     if (!clean) {
+        lastException_ = nullptr;
         recordFailure(
             EngineFailureStage::Shutdown,
             "one or more modules reported shutdown failure",
@@ -138,6 +141,7 @@ void Engine::runFrames(
             const bool clean = modules_.shutdownAll();
             state_ = EngineLifecycleState::Stopped;
 
+            lastException_ = nullptr;
             if (clean) {
                 recordFailure(
                     EngineFailureStage::Watchdog,
@@ -164,6 +168,7 @@ void Engine::runFrames(
         try {
             update(fixedDeltaSeconds_);
         } catch (...) {
+            lastException_ = std::current_exception();
             frameInProgress_ = false;
             recordFailure(
                 EngineFailureStage::Update,
@@ -196,6 +201,10 @@ EngineLifecycleState Engine::state() const noexcept {
 const std::optional<EngineFailure>&
 Engine::lastFailure() const noexcept {
     return lastFailure_;
+}
+
+std::exception_ptr Engine::lastException() const noexcept {
+    return lastException_;
 }
 
 std::uint64_t Engine::frameNumber() const noexcept {

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "engine": "TrillionEngine",
+  "rule": "No persistent production data service may become authoritative until continuous recovery or an equivalent bounded-loss mechanism is configured and restore-tested.",
+  "database_requirements": {
+    "point_in_time_recovery_or_equivalent": true,
+    "encrypted_backups": true,
+    "separate_failure_domain": true,
+    "schema_and_migration_identity": true,
+    "isolated_restore_drill": true,
+    "restore_integrity_checks": true,
+    "measured_rpo": true,
+    "measured_rto": true
+  },
+  "object_storage_requirements": {
+    "versioning": true,
+    "immutable_retention_for_critical_assets": true,
+    "cross_account_or_cross_provider_replication": true,
+    "writer_without_delete_or_retention_admin": true,
+    "periodic_retrieval_test": true
+  },
+  "queue_event_stream_requirements": {
+    "declare_replayability": true,
+    "declare_durability_boundary": true,
+    "dead_letter_recovery": true,
+    "idempotent_replay_or_deduplication": true
+  },
+  "cache_requirements": {
+    "classification_required": ["disposable", "rebuildable", "state-bearing"],
+    "state_bearing_cache_requires_recovery": true
+  },
+  "production_gate": "A provider-specific adapter must record evidence for every applicable requirement before status may become production-recoverable."
+}

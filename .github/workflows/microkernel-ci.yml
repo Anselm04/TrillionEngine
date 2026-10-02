@@ -1,60 +1,45 @@
-name: Trillion Microkernel CI
+name: Trillion seL4 Foundation CI
 
 on:
   push:
     branches: [main]
     paths:
-      - 'microkernel/**'
+      - 'sel4/**'
       - '.github/workflows/microkernel-ci.yml'
   pull_request:
     paths:
-      - 'microkernel/**'
+      - 'sel4/**'
       - '.github/workflows/microkernel-ci.yml'
 
 permissions:
   contents: read
 
 jobs:
-  x86_64-boot-isolation:
+  x86_64-sel4-rootserver:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
+
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
 
-      - name: Install boot verification tools
+      - name: Install seL4 host dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld grub-pc-bin grub-common mtools xorriso qemu-system-x86
+          sudo apt-get install -y             build-essential cmake ccache ninja-build libxml2-utils ncurses-dev             curl git doxygen device-tree-compiler xxd u-boot-tools             protobuf-compiler python3-protobuf python3-dev python3-pip             python3-venv qemu-system-x86
+          python3 -m venv "$RUNNER_TEMP/sel4-venv"
+          "$RUNNER_TEMP/sel4-venv/bin/pip" install --disable-pip-version-check sel4-deps
+          echo "$RUNNER_TEMP/sel4-venv/bin" >> "$GITHUB_PATH"
 
-      - name: Build freestanding microkernel
-        run: ./microkernel/x86_64/build.sh
+      - name: Build pinned seL4 and Trillion root task
+        run: ./sel4/bootstrap.sh
 
-      - name: Verify kernel image structure
-        run: |
-          file build/microkernel-x86_64/trillion-microkernel.elf
-          readelf -h build/microkernel-x86_64/trillion-microkernel.elf
-          python3 - <<'PY'
-          from pathlib import Path
-          data = Path('build/microkernel-x86_64/trillion-microkernel.elf').read_bytes()
-          magic = (0xE85250D6).to_bytes(4, 'little')
-          offset = data.find(magic)
-          assert 0 <= offset < 32768, f'Multiboot2 header offset invalid: {offset}'
-          PY
-
-      - name: Build bootable ISO
-        run: |
-          mkdir -p build/microkernel-iso/boot/grub
-          cp build/microkernel-x86_64/trillion-microkernel.elf build/microkernel-iso/boot/
-          cp microkernel/x86_64/grub.cfg build/microkernel-iso/boot/grub/grub.cfg
-          grub-mkrescue -o build/trillion-microkernel.iso build/microkernel-iso
-
-      - name: Boot and prove user/kernel memory isolation
+      - name: Boot real seL4 image and prove Trillion root task
         run: |
           set -o pipefail
-          timeout 20s qemu-system-x86_64             -cdrom build/trillion-microkernel.iso             -display none             -serial stdio             -no-reboot             -no-shutdown 2>&1 | tee build/microkernel-serial.log || test $? -eq 124
-          grep -F 'TRILLION_MICROKERNEL_BOOT_OK' build/microkernel-serial.log
-          grep -F 'TRILLION_MICROKERNEL_ENTER_USER' build/microkernel-serial.log
-          grep -F 'TRILLION_MICROKERNEL_USER_MEMORY_BLOCKED' build/microkernel-serial.log
-          ! grep -F 'TRILLION_MICROKERNEL_UNEXPECTED_PAGE_FAULT' build/microkernel-serial.log
+          timeout 20s ./build/trillion-sel4/simulate 2>&1 | tee build/trillion-sel4-serial.log || test $? -eq 124
+          grep -F 'TRILLION_SEL4_ROOTSERVER_BOOT_OK' build/trillion-sel4-serial.log
+          grep -F 'TRILLION_SEL4_BOOTINFO_OK' build/trillion-sel4-serial.log
+          grep -F 'TRILLION_SEL4_SYSCALL_OK' build/trillion-sel4-serial.log
+          ! grep -F 'TRILLION_SEL4_BOOTINFO_FAILED' build/trillion-sel4-serial.log

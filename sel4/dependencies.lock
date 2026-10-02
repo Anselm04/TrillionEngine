@@ -1,0 +1,6 @@
+# Trillion seL4 foundation dependency lock.
+# Versions are taken from the official seL4 16.0.0 sel4test release manifest.
+SEL4_KERNEL_SHA=6e7c3b733d296cfd88d5fbf635c96e447a882374
+SEL4_TOOLS_SHA=7dd5ba144b1fecf1358a12d2bef3eb365aab35c7
+SEL4_RUNTIME_SHA=86489cf6efab9f314964e79468c036e9035394c7
+SEL4_MUSLLIBC_SHA=b0005f86fecbd6d0257b15363a5b013446914265

@@ -168,6 +168,24 @@ FilesystemDecision FilesystemBroker::authorize(
     };
 }
 
+FilesystemAuthorization FilesystemBroker::authorizePath(
+    const std::filesystem::path& requestedPath,
+    FilesystemAccess access) const {
+    auto decision = authorize(requestedPath, access);
+    if (!decision.allowed || decision.resolvedPath.empty()) {
+        return FilesystemAuthorization{
+            std::move(decision),
+            {}
+        };
+    }
+
+    const auto resolvedPath = decision.resolvedPath;
+    return FilesystemAuthorization{
+        std::move(decision),
+        BrokeredFilesystemPath{resolvedPath, access}
+    };
+}
+
 bool FilesystemBroker::revalidate(
     const FilesystemDecision& decision) const {
     if (!decision.allowed || decision.resolvedPath.empty()) {
@@ -181,6 +199,17 @@ bool FilesystemBroker::revalidate(
     }
 
     return current.resolvedPath == decision.resolvedPath;
+}
+
+bool FilesystemBroker::revalidate(
+    const BrokeredFilesystemPath& path) const {
+    if (!path.valid()) {
+        return false;
+    }
+
+    const auto current = authorize(path.path(), path.access());
+    return current.allowed &&
+           current.resolvedPath == path.path();
 }
 
 } // namespace trillion::security

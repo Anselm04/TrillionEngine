@@ -1,5 +1,6 @@
 #include "trillion/security/WorkloadSupervisor.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace trillion::security {
@@ -10,7 +11,19 @@ WorkloadSupervisor::WorkloadSupervisor(SandboxBackend& backend)
 LaunchResult WorkloadSupervisor::launch(
     const WorkloadSpec& workload,
     const IsolationRequirements& requirements) {
-    if (workload.workloadId.empty() || workload.executable.empty()) {
+    const bool invalidReadOnlyPath = std::any_of(
+        workload.readOnlyPaths.begin(),
+        workload.readOnlyPaths.end(),
+        [](const BrokeredFilesystemPath& path) {
+            return !path.valid() ||
+                   path.access() != FilesystemAccess::Read;
+        });
+
+    if (workload.workloadId.empty() ||
+        workload.executable.empty() ||
+        !workload.sandboxRoot.valid() ||
+        workload.sandboxRoot.access() != FilesystemAccess::Write ||
+        invalidReadOnlyPath) {
         return LaunchResult{LaunchStatus::RejectedInvalidWorkload, {}};
     }
 

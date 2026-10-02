@@ -1,5 +1,6 @@
 #pragma once
 
+#include "trillion/security/FilesystemBroker.hpp"
 #include "trillion/security/Isolation.hpp"
 
 #include <string>
@@ -11,13 +12,12 @@ struct WorkloadSpec {
     std::string workloadId;
     std::string executable;
 
-    // Writable filesystem space owned by this workload. Native backends must
-    // deny filesystem access by default and explicitly grant only the runtime
-    // paths required to execute plus this root.
-    std::string sandboxRoot;
+    // Writable filesystem space owned by this workload. The path must be
+    // issued by FilesystemBroker with Write access before a backend can use it.
+    BrokeredFilesystemPath sandboxRoot;
 
-    // Additional read-only paths explicitly granted by the engine/broker.
-    std::vector<std::string> readOnlyPaths;
+    // Additional read-only paths issued by FilesystemBroker with Read access.
+    std::vector<BrokeredFilesystemPath> readOnlyPaths;
 };
 
 class SandboxBackend {

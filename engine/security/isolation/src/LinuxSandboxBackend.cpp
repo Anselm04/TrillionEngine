@@ -125,19 +125,21 @@ bool addLandlockPathRule(
 bool installFilesystemDenyDefault(const WorkloadSpec& workload) {
 #if defined(__NR_landlock_create_ruleset) &&     defined(__NR_landlock_add_rule) &&     defined(__NR_landlock_restrict_self)
     const int abi = landlockAbiVersion();
-    if (abi <= 0 || workload.sandboxRoot.empty()) {
+    if (abi <= 0 ||
+        !workload.sandboxRoot.valid() ||
+        workload.sandboxRoot.access() != FilesystemAccess::Write) {
         return false;
     }
 
     std::error_code error;
     const auto sandboxRoot =
-        std::filesystem::absolute(workload.sandboxRoot, error).lexically_normal();
-    if (error) {
-        return false;
-    }
-
-    std::filesystem::create_directories(sandboxRoot, error);
-    if (error || !std::filesystem::is_directory(sandboxRoot, error)) {
+        std::filesystem::weakly_canonical(
+            workload.sandboxRoot.path(),
+            error);
+    if (error ||
+        sandboxRoot != workload.sandboxRoot.path() ||
+        !std::filesystem::is_directory(sandboxRoot, error) ||
+        error) {
         return false;
     }
 
@@ -184,13 +186,25 @@ bool installFilesystemDenyDefault(const WorkloadSpec& workload) {
         error.clear();
     }
 
-    for (const auto& pathString : workload.readOnlyPaths) {
-        const auto path =
-            std::filesystem::absolute(pathString, error).lexically_normal();
-        if (error || !std::filesystem::exists(path, error)) {
+    for (const auto& brokeredPath : workload.readOnlyPaths) {
+        if (!brokeredPath.valid() ||
+            brokeredPath.access() != FilesystemAccess::Read) {
             close(rulesetFd);
             return false;
         }
+
+        const auto path =
+            std::filesystem::weakly_canonical(
+                brokeredPath.path(),
+                error);
+        if (error ||
+            path != brokeredPath.path() ||
+            !std::filesystem::exists(path, error) ||
+            error) {
+            close(rulesetFd);
+            return false;
+        }
+
         const auto access = std::filesystem::is_directory(path, error)
             ? readOnlyDirectory
             : readOnlyFile;
@@ -323,7 +337,8 @@ public:
     [[nodiscard]] bool launch(const WorkloadSpec& workload) override {
         if (workload.workloadId.empty() ||
             workload.executable.empty() ||
-            workload.sandboxRoot.empty()) {
+            !workload.sandboxRoot.valid() ||
+            workload.sandboxRoot.access() != FilesystemAccess::Write) {
             return false;
         }
 

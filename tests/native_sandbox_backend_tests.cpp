@@ -1,4 +1,5 @@
 #include "TestSupport.hpp"
+#include "trillion/security/FilesystemBroker.hpp"
 #include "trillion/security/NativeSandboxBackend.hpp"
 
 #include <algorithm>
@@ -167,12 +168,33 @@ int main(int argc, char** argv) {
         secret << "outside-sandbox-secret";
     }
 
+    WorkloadSpec invalidWorkload;
+    invalidWorkload.workloadId = "native.filesystem.unbrokered." + unique;
+    invalidWorkload.executable = probe.string();
+    TRILLION_TEST_CHECK(!backend->launch(invalidWorkload));
+
+    FilesystemPolicy filesystemPolicy;
+    filesystemPolicy.grants.push_back({
+        root,
+        true,
+        true,
+        true,
+        true
+    });
+    FilesystemBroker broker(std::move(filesystemPolicy));
+
+    const auto writableRoot =
+        broker.authorizePath(root, FilesystemAccess::Write);
+    TRILLION_TEST_CHECK(writableRoot.decision.allowed);
+    TRILLION_TEST_CHECK(writableRoot.path.valid());
+    TRILLION_TEST_CHECK(broker.revalidate(writableRoot.path));
+
     setProbeSecret();
 
     WorkloadSpec workload;
     workload.workloadId = "native.filesystem.probe." + unique;
     workload.executable = probe.string();
-    workload.sandboxRoot = root.string();
+    workload.sandboxRoot = writableRoot.path;
 
     TRILLION_TEST_CHECK(backend->launch(workload));
     const bool completed = waitForFile(result);

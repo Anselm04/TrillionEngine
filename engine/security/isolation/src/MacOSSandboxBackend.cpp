@@ -48,24 +48,20 @@ std::string escapeProfileString(const std::string& value) {
 }
 
 bool enterFilesystemAndNetworkSandbox(const WorkloadSpec& workload) {
-    if (workload.sandboxRoot.empty()) {
+    if (!workload.sandboxRoot.valid() ||
+        workload.sandboxRoot.access() != FilesystemAccess::Write) {
         return false;
     }
 
     std::error_code error;
-    auto root =
-        std::filesystem::absolute(workload.sandboxRoot, error).lexically_normal();
-    if (error) {
-        return false;
-    }
-
-    std::filesystem::create_directories(root, error);
-    if (error || !std::filesystem::is_directory(root, error)) {
-        return false;
-    }
-
-    root = std::filesystem::weakly_canonical(root, error);
-    if (error) {
+    const auto root =
+        std::filesystem::weakly_canonical(
+            workload.sandboxRoot.path(),
+            error);
+    if (error ||
+        root != workload.sandboxRoot.path() ||
+        !std::filesystem::is_directory(root, error) ||
+        error) {
         return false;
     }
 
@@ -105,13 +101,22 @@ bool enterFilesystemAndNetworkSandbox(const WorkloadSpec& workload) {
         << escapeProfileString(root.string())
         << "\"))";
 
-    for (const auto& pathString : workload.readOnlyPaths) {
-        const auto path =
-            std::filesystem::absolute(pathString, error).lexically_normal();
-        if (error || !std::filesystem::exists(path, error)) {
+    for (const auto& brokeredPath : workload.readOnlyPaths) {
+        if (!brokeredPath.valid() ||
+            brokeredPath.access() != FilesystemAccess::Read) {
             return false;
         }
-        error.clear();
+
+        const auto path =
+            std::filesystem::weakly_canonical(
+                brokeredPath.path(),
+                error);
+        if (error ||
+            path != brokeredPath.path() ||
+            !std::filesystem::exists(path, error) ||
+            error) {
+            return false;
+        }
 
         profile
             << "(allow file-read* (subpath \""
@@ -187,7 +192,8 @@ public:
     [[nodiscard]] bool launch(const WorkloadSpec& workload) override {
         if (workload.workloadId.empty() ||
             workload.executable.empty() ||
-            workload.sandboxRoot.empty()) {
+            !workload.sandboxRoot.valid() ||
+            workload.sandboxRoot.access() != FilesystemAccess::Write) {
             return false;
         }
 

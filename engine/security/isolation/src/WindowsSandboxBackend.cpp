@@ -244,7 +244,8 @@ public:
     [[nodiscard]] bool launch(const WorkloadSpec& workload) override {
         if (workload.workloadId.empty() ||
             workload.executable.empty() ||
-            workload.sandboxRoot.empty()) {
+            !workload.sandboxRoot.valid() ||
+            workload.sandboxRoot.access() != FilesystemAccess::Write) {
             return false;
         }
 
@@ -257,14 +258,13 @@ public:
 
         std::error_code error;
         const auto rootPath =
-            std::filesystem::absolute(workload.sandboxRoot, error)
-                .lexically_normal();
-        if (error) {
-            return false;
-        }
-
-        std::filesystem::create_directories(rootPath, error);
-        if (error || !std::filesystem::is_directory(rootPath, error)) {
+            std::filesystem::weakly_canonical(
+                workload.sandboxRoot.path(),
+                error);
+        if (error ||
+            rootPath != workload.sandboxRoot.path() ||
+            !std::filesystem::is_directory(rootPath, error) ||
+            error) {
             return false;
         }
 
@@ -335,10 +335,22 @@ public:
         grants.push_back(std::move(executableGrant));
 
         for (const auto& readOnlyPath : workload.readOnlyPaths) {
+            if (!readOnlyPath.valid() ||
+                readOnlyPath.access() != FilesystemAccess::Read) {
+                restoreAll(grants);
+                (void)DeleteAppContainerProfile(profileName.c_str());
+                FreeSid(appContainerSid);
+                return false;
+            }
+
             const auto path =
-                std::filesystem::absolute(readOnlyPath, error)
-                    .lexically_normal();
-            if (error || !std::filesystem::exists(path, error)) {
+                std::filesystem::weakly_canonical(
+                    readOnlyPath.path(),
+                    error);
+            if (error ||
+                path != readOnlyPath.path() ||
+                !std::filesystem::exists(path, error) ||
+                error) {
                 restoreAll(grants);
                 (void)DeleteAppContainerProfile(profileName.c_str());
                 FreeSid(appContainerSid);

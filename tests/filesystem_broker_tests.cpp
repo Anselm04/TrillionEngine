@@ -67,6 +67,14 @@ int main() {
     TRILLION_TEST_CHECK(!createDecision.resolvedPath.empty());
     TRILLION_TEST_CHECK(broker.revalidate(createDecision));
 
+    const auto writableRoot =
+        broker.authorizePath(allowed, FilesystemAccess::Write);
+    TRILLION_TEST_CHECK(writableRoot.decision.allowed);
+    TRILLION_TEST_CHECK(writableRoot.path.valid());
+    TRILLION_TEST_CHECK(
+        writableRoot.path.access() == FilesystemAccess::Write);
+    TRILLION_TEST_CHECK(broker.revalidate(writableRoot.path));
+
     TRILLION_TEST_CHECK(
         broker.authorize(
             allowed / "new-directory" / "new-asset.bin",
@@ -84,6 +92,14 @@ int main() {
     TRILLION_TEST_CHECK(!outsideDecision.allowed);
     TRILLION_TEST_CHECK(outsideDecision.resolvedPath.empty());
     TRILLION_TEST_CHECK(!broker.revalidate(outsideDecision));
+
+    const auto deniedPath =
+        broker.authorizePath(
+            outside / "stolen.bin",
+            FilesystemAccess::Read);
+    TRILLION_TEST_CHECK(!deniedPath.decision.allowed);
+    TRILLION_TEST_CHECK(!deniedPath.path.valid());
+    TRILLION_TEST_CHECK(!broker.revalidate(deniedPath.path));
 
     TRILLION_TEST_CHECK(
         broker.authorize(
@@ -150,8 +166,13 @@ int main() {
 
     const auto raceDecision =
         broker.authorize(raceFile, FilesystemAccess::Read);
+    const auto raceAuthorization =
+        broker.authorizePath(raceFile, FilesystemAccess::Read);
     TRILLION_TEST_CHECK(raceDecision.allowed);
+    TRILLION_TEST_CHECK(raceAuthorization.decision.allowed);
+    TRILLION_TEST_CHECK(raceAuthorization.path.valid());
     TRILLION_TEST_CHECK(broker.revalidate(raceDecision));
+    TRILLION_TEST_CHECK(broker.revalidate(raceAuthorization.path));
 
     fs::remove(raceFile, error);
     TRILLION_TEST_CHECK(!error);
@@ -160,6 +181,8 @@ int main() {
     fs::create_directory_symlink(outside, raceDirectory, error);
     if (!error) {
         TRILLION_TEST_CHECK(!broker.revalidate(raceDecision));
+        TRILLION_TEST_CHECK(
+            !broker.revalidate(raceAuthorization.path));
     }
     error.clear();
 

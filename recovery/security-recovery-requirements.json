@@ -25,7 +25,7 @@
       "id": "independent-recovery-alerting",
       "requirement": "Backup or recovery failures must surface without relying on a developer noticing a workflow page.",
       "verification": "Scheduled watchdog plus future independent external alert channel",
-      "current_state": "github-watchdog-target"
+      "current_state": "github-watchdog-plus-external-hook-ready"
     },
     {
       "id": "database-point-in-time-recovery",
@@ -61,7 +61,7 @@
       "id": "measured-recovery-objectives",
       "requirement": "RTO/RPO claims must be based on recorded recovery drills.",
       "verification": "Recovery metrics artifact",
-      "current_state": "implemented-for-repository"
+      "current_state": "implemented-for-repository-workflow"
     },
     {
       "id": "clean-room-total-loss-drill",

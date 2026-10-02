@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "file": "README.md",
+  "approved_git_blob_sha": "7e9eb73ab1c8816552f89e57ccec5c8916390f07",
+  "policy": "locked",
+  "owner": "Anselm04",
+  "rule": "README.md must not change unless the repository owner explicitly authorizes a new README version and the approved blob SHA is intentionally updated at that time.",
+  "last_approved_commit": "396f5b7c8fe6d63930d23d065b03c82c7f07673b"
+}

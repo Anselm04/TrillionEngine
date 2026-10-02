@@ -8,7 +8,7 @@ The machine-readable contract is:
 
 ## Provider-neutral design
 
-Datadog and Sentry are supported as optional adapters. Neither is a required runtime dependency and neither may become an authority for engine startup, isolation policy, signing, recovery, payments, repository administration, or owner identity.
+Datadog and Sentry are reserved as optional provider adapters. No TrillionEngine adapter for either provider is claimed implemented by this contract. Neither is a required runtime dependency and neither may become an authority for engine startup, isolation policy, signing, recovery, payments, repository administration, or owner identity.
 
 This keeps the engine secure if an observability provider is unavailable, compromised, replaced, or commercially unsuitable.
 

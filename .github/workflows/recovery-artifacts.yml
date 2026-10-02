@@ -1,0 +1,94 @@
+name: TrillionEngine Known-Good Artifact Recovery
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '31 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trillionengine-artifact-recovery
+  cancel-in-progress: false
+
+jobs:
+  build-package-verify:
+    name: Build and retain digest-bound recovery artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout exact source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build known-good release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-artifact -DTRILLION_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-artifact --config Release --parallel
+          ctest --test-dir build-artifact -C Release --output-on-failure
+
+      - name: Create artifact recovery package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifact-recovery/payload
+
+          cp -a build-artifact artifact-recovery/payload/build
+          mkdir -p artifact-recovery/payload/source-contract
+          cp CMakeLists.txt artifact-recovery/payload/source-contract/
+          cp -a engine artifact-recovery/payload/source-contract/engine
+
+          cat > artifact-recovery/ARTIFACT_MANIFEST.txt <<EOF
+          repository=${GITHUB_REPOSITORY}
+          source_sha=${GITHUB_SHA}
+          workflow_run=${GITHUB_RUN_ID}
+          created_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          os=$(uname -a)
+          cmake=$(cmake --version | head -n1)
+          compiler=$(c++ --version | head -n1)
+          artifact_class=linux-x86_64-known-good
+          EOF
+
+          (
+            cd artifact-recovery
+            find payload -type f -print0 | sort -z | xargs -0 sha256sum > PAYLOAD_SHA256SUMS
+            sha256sum --check PAYLOAD_SHA256SUMS
+            tar -czf "trillionengine-known-good-${GITHUB_SHA}.tar.gz" payload ARTIFACT_MANIFEST.txt PAYLOAD_SHA256SUMS
+            sha256sum "trillionengine-known-good-${GITHUB_SHA}.tar.gz" > PACKAGE_SHA256
+          )
+
+      - name: Verify package from extraction
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="artifact-recovery/trillionengine-known-good-${GITHUB_SHA}.tar.gz"
+          expected="$(cut -d' ' -f1 artifact-recovery/PACKAGE_SHA256)"
+          test "$(sha256sum "$package" | cut -d' ' -f1)" = "$expected"
+
+          rm -rf /tmp/trillionengine-artifact-verify
+          mkdir -p /tmp/trillionengine-artifact-verify
+          tar -C /tmp/trillionengine-artifact-verify -xzf "$package"
+          (
+            cd /tmp/trillionengine-artifact-verify
+            sha256sum --check PAYLOAD_SHA256SUMS
+          )
+
+      - name: Retain known-good build artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: trillionengine-known-good-${{ github.sha }}
+          path: |
+            artifact-recovery/trillionengine-known-good-${{ github.sha }}.tar.gz
+            artifact-recovery/PACKAGE_SHA256
+            artifact-recovery/ARTIFACT_MANIFEST.txt
+          retention-days: 180
+          if-no-files-found: error
+          compression-level: 0

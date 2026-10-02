@@ -1,0 +1,53 @@
+name: TrillionEngine Repository Governance
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/**'
+      - 'recovery/**'
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  governance:
+    name: Verify repository security governance
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Inspect default branch protection signal
+        id: inspect
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          protected="$(gh api "/repos/$repo/branches/main" --jq '.protected')"
+          echo "protected=$protected" >> "$GITHUB_OUTPUT"
+
+          if [ "$protected" != "true" ]; then
+            echo "::error::main is not protected. Required security/recovery checks cannot be enforced against direct pushes."
+            exit 1
+          fi
+
+      - name: Record remediation issue when governance is weak
+        if: failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          title="[Security Governance] Protect main and require verification checks"
+          body="The automated governance check found that the default branch is not protected. Configure GitHub branch protection or a ruleset so changes cannot bypass review and required CI/security/recovery checks. This requires repository administration authority and cannot be safely simulated in source code."
+
+          number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$title in:title" --json number,title --jq '.[] | select(.title=="'"$title"'") | .number' | head -n1)"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi

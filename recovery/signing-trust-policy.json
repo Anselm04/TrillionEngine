@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "engine": "TrillionEngine",
+  "rule": "Private signing material is never stored in repository backups. Signing authority must be independently recoverable or replaceable before releases depend on it.",
+  "authorities": [
+    "engine-sdk-signing",
+    "package-signing",
+    "desktop-application-signing",
+    "mobile-application-signing",
+    "console-platform-signing",
+    "container-image-signing",
+    "artifact-attestation",
+    "webhook-trust",
+    "future-platform-trust"
+  ],
+  "requirements": [
+    "owner recovery path independent of normal developer workstation",
+    "documented key or certificate rotation",
+    "documented revocation path",
+    "expiry monitoring where certificates expire",
+    "replacement-key drill before production dependence",
+    "least-privilege access to signing operation",
+    "artifact identity bound to source SHA and digest",
+    "no private key material in source, logs, issues, prompts or recovery archives"
+  ]
+}

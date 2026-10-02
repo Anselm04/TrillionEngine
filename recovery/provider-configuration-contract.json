@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "engine": "TrillionEngine",
+  "rule": "Every production provider must be reconstructable from declarative configuration or a verified export plus an owner-level recovery procedure.",
+  "required_fields_per_provider": [
+    "provider_id",
+    "service_class",
+    "failure_domain",
+    "owner_recovery_boundary",
+    "configuration_source",
+    "secret_name_inventory",
+    "backup_or_rebuild_method",
+    "restore_verification",
+    "rpo",
+    "rto",
+    "last_drill_evidence"
+  ],
+  "preferred_configuration_sources": [
+    "infrastructure-as-code",
+    "versioned declarative manifests",
+    "provider export verified by checksum",
+    "provider-specific recovery adapter"
+  ],
+  "forbidden_as_only_recovery_source": [
+    "one administrator's memory",
+    "one workstation",
+    "one browser session",
+    "one cloud account without independent owner recovery",
+    "undocumented console clicks"
+  ]
+}

@@ -1,0 +1,39 @@
+name: TrillionEngine Security Analysis
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '13 5 * * 2'
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  codeql:
+    name: CodeQL / C++
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@1190a975f95ce23525efb6a3fc21ea29567c1b52
+        with:
+          languages: c-cpp
+
+      - name: Build for analysis
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-codeql -DTRILLION_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build-codeql --parallel
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@1190a975f95ce23525efb6a3fc21ea29567c1b52

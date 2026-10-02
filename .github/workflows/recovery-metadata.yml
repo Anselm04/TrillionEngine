@@ -21,13 +21,24 @@ jobs:
   export-metadata:
     name: Export development and release metadata
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
+      TRILLION_RECOVERY_KEY: ${{ secrets.TRILLION_RECOVERY_KEY }}
+      TRILLION_OFFSITE_A_ENDPOINT: ${{ secrets.TRILLION_OFFSITE_A_ENDPOINT }}
+      TRILLION_OFFSITE_A_REGION: ${{ secrets.TRILLION_OFFSITE_A_REGION }}
+      TRILLION_OFFSITE_A_BUCKET: ${{ secrets.TRILLION_OFFSITE_A_BUCKET }}
+      TRILLION_OFFSITE_A_ACCESS_KEY_ID: ${{ secrets.TRILLION_OFFSITE_A_ACCESS_KEY_ID }}
+      TRILLION_OFFSITE_A_SECRET_ACCESS_KEY: ${{ secrets.TRILLION_OFFSITE_A_SECRET_ACCESS_KEY }}
+      TRILLION_OFFSITE_B_ENDPOINT: ${{ secrets.TRILLION_OFFSITE_B_ENDPOINT }}
+      TRILLION_OFFSITE_B_REGION: ${{ secrets.TRILLION_OFFSITE_B_REGION }}
+      TRILLION_OFFSITE_B_BUCKET: ${{ secrets.TRILLION_OFFSITE_B_BUCKET }}
+      TRILLION_OFFSITE_B_ACCESS_KEY_ID: ${{ secrets.TRILLION_OFFSITE_B_ACCESS_KEY_ID }}
+      TRILLION_OFFSITE_B_SECRET_ACCESS_KEY: ${{ secrets.TRILLION_OFFSITE_B_SECRET_ACCESS_KEY }}
 
     steps:
       - name: Checkout recovery contract
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
 
@@ -40,6 +51,7 @@ jobs:
 
           gh api "/repos/$repo" > recovery-metadata/repository.json
           gh api --paginate "/repos/$repo/branches?per_page=100" --slurp > recovery-metadata/branches.json
+          gh api "/repos/$repo/branches/main" > recovery-metadata/default-branch.json
           gh api --paginate "/repos/$repo/tags?per_page=100" --slurp > recovery-metadata/tags.json
           gh api --paginate "/repos/$repo/releases?per_page=100" --slurp > recovery-metadata/releases.json
           gh api --paginate "/repos/$repo/issues?state=all&per_page=100" --slurp > recovery-metadata/issues.json
@@ -49,23 +61,102 @@ jobs:
           gh api --paginate "/repos/$repo/actions/workflows?per_page=100" --slurp > recovery-metadata/workflows.json
 
           cp recovery/recovery-contract.json recovery-metadata/recovery-contract.json
+          cp recovery/security-recovery-requirements.json recovery-metadata/security-recovery-requirements.json
+          cp recovery/secret-inventory.json recovery-metadata/secret-inventory.json
+          cp recovery/provider-inventory.json recovery-metadata/provider-inventory.json
+
+          cat > recovery-metadata/UNEXPORTED_GITHUB_STATE.txt <<'EOF'
+          The GitHub token used by this workflow is deliberately read-limited.
+          The following privileged state must be recovered/recreated through owner/admin procedures:
+          - Actions secrets and environment secrets
+          - private deploy keys/tokens
+          - owner MFA/recovery material
+          - any branch/ruleset configuration not readable to this workflow
+          - security-product settings not returned by the permitted endpoints
+          - external GitHub App/OAuth credentials
+          EOF
 
           cat > recovery-metadata/METADATA_MANIFEST.txt <<EOF
           repository=${GITHUB_REPOSITORY}
           commit=${GITHUB_SHA}
           run_id=${GITHUB_RUN_ID}
           created_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          schema=trillionengine-metadata-v1
+          schema=trillionengine-metadata-v2
           EOF
 
           (
             cd recovery-metadata
-            sha256sum *.json METADATA_MANIFEST.txt > SHA256SUMS
+            sha256sum *.json *.txt > SHA256SUMS
             sha256sum --check SHA256SUMS
           )
 
+      - name: Encrypt metadata recovery package
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p metadata-package
+          archive="metadata-package/trillionengine-metadata-${GITHUB_SHA}.tar.gz"
+          encrypted="${archive}.enc"
+          tar -C recovery-metadata -czf "$archive" .
+          sha256sum "$archive" > "${archive}.sha256"
+
+          if [ -z "${TRILLION_RECOVERY_KEY:-}" ]; then
+            echo "encrypted=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Metadata remains inside GitHub until an independent recovery key/off-site target is configured."
+            exit 0
+          fi
+
+          printf '%s' "$TRILLION_RECOVERY_KEY" |             openssl enc -aes-256-cbc -salt -pbkdf2 -iter 300000 -md sha256             -pass stdin -in "$archive" -out "$encrypted"
+          sha256sum "$encrypted" > "${encrypted}.sha256"
+          openssl dgst -sha256 -hmac "$TRILLION_RECOVERY_KEY" "$encrypted" > "${encrypted}.hmac"
+          rm -f "$archive"
+
+          echo "encrypted=true" >> "$GITHUB_OUTPUT"
+          echo "encrypted_file=$encrypted" >> "$GITHUB_OUTPUT"
+
+      - name: Replicate metadata to target A
+        if: steps.package.outputs.encrypted == 'true' && env.TRILLION_OFFSITE_A_BUCKET != ''
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ env.TRILLION_OFFSITE_A_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ env.TRILLION_OFFSITE_A_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ env.TRILLION_OFFSITE_A_REGION }}
+        run: |
+          set -euo pipefail
+          encrypted="${{ steps.package.outputs.encrypted_file }}"
+          key="trillionengine-metadata/$(date -u +%Y/%m/%d)/${GITHUB_SHA}/$(basename "$encrypted")"
+          endpoint=(--endpoint-url "$TRILLION_OFFSITE_A_ENDPOINT")
+          aws "${endpoint[@]}" s3 cp "$encrypted" "s3://$TRILLION_OFFSITE_A_BUCKET/$key" --no-progress
+          aws "${endpoint[@]}" s3 cp "${encrypted}.sha256" "s3://$TRILLION_OFFSITE_A_BUCKET/$key.sha256" --no-progress
+          aws "${endpoint[@]}" s3 cp "${encrypted}.hmac" "s3://$TRILLION_OFFSITE_A_BUCKET/$key.hmac" --no-progress
+
+          rm -rf /tmp/meta-a && mkdir -p /tmp/meta-a
+          aws "${endpoint[@]}" s3 cp "s3://$TRILLION_OFFSITE_A_BUCKET/$key" /tmp/meta-a/recovery.enc --no-progress
+          test "$(sha256sum /tmp/meta-a/recovery.enc | cut -d' ' -f1)" = "$(cut -d' ' -f1 "${encrypted}.sha256")"
+
+      - name: Replicate metadata to target B
+        if: steps.package.outputs.encrypted == 'true' && env.TRILLION_OFFSITE_B_BUCKET != ''
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ env.TRILLION_OFFSITE_B_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ env.TRILLION_OFFSITE_B_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ env.TRILLION_OFFSITE_B_REGION }}
+        run: |
+          set -euo pipefail
+          encrypted="${{ steps.package.outputs.encrypted_file }}"
+          key="trillionengine-metadata/$(date -u +%Y/%m/%d)/${GITHUB_SHA}/$(basename "$encrypted")"
+          endpoint=(--endpoint-url "$TRILLION_OFFSITE_B_ENDPOINT")
+          aws "${endpoint[@]}" s3 cp "$encrypted" "s3://$TRILLION_OFFSITE_B_BUCKET/$key" --no-progress
+          aws "${endpoint[@]}" s3 cp "${encrypted}.sha256" "s3://$TRILLION_OFFSITE_B_BUCKET/$key.sha256" --no-progress
+          aws "${endpoint[@]}" s3 cp "${encrypted}.hmac" "s3://$TRILLION_OFFSITE_B_BUCKET/$key.hmac" --no-progress
+
+          rm -rf /tmp/meta-b && mkdir -p /tmp/meta-b
+          aws "${endpoint[@]}" s3 cp "s3://$TRILLION_OFFSITE_B_BUCKET/$key" /tmp/meta-b/recovery.enc --no-progress
+          test "$(sha256sum /tmp/meta-b/recovery.enc | cut -d' ' -f1)" = "$(cut -d' ' -f1 "${encrypted}.sha256")"
+
       - name: Retain metadata recovery artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: trillionengine-metadata-${{ github.sha }}
           path: recovery-metadata/

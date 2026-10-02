@@ -18,6 +18,7 @@ int main() {
     const auto allowed = base / "allowed";
     const auto outside = base / "outside";
     const auto readOnly = base / "read-only";
+    const auto mutableRoot = base / "mutable-root";
     const auto restricted = allowed / "restricted";
 
     std::error_code error;
@@ -29,6 +30,8 @@ int main() {
     fs::create_directories(outside, error);
     TRILLION_TEST_CHECK(!error);
     fs::create_directories(readOnly, error);
+    TRILLION_TEST_CHECK(!error);
+    fs::create_directories(mutableRoot, error);
     TRILLION_TEST_CHECK(!error);
     fs::create_directories(restricted, error);
     TRILLION_TEST_CHECK(!error);
@@ -50,6 +53,13 @@ int main() {
         false
     });
     policy.grants.push_back({
+        mutableRoot,
+        true,
+        true,
+        true,
+        true
+    });
+    policy.grants.push_back({
         restricted,
         true,
         false,
@@ -67,8 +77,13 @@ int main() {
     TRILLION_TEST_CHECK(!createDecision.resolvedPath.empty());
     TRILLION_TEST_CHECK(broker.revalidate(createDecision));
 
-    const auto writableRoot =
+    const auto shadowedMutableRoot =
         broker.authorizeMutableRoot(allowed);
+    TRILLION_TEST_CHECK(!shadowedMutableRoot.decision.allowed);
+    TRILLION_TEST_CHECK(!shadowedMutableRoot.path.valid());
+
+    const auto writableRoot =
+        broker.authorizeMutableRoot(mutableRoot);
     TRILLION_TEST_CHECK(writableRoot.decision.allowed);
     TRILLION_TEST_CHECK(writableRoot.path.valid());
     TRILLION_TEST_CHECK(

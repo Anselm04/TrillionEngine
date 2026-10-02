@@ -140,6 +140,23 @@ bool grantAllowsMutableRoot(
            grant.allowRemove;
 }
 
+bool hasRestrictedDescendantGrant(
+    const FilesystemPolicy& policy,
+    const std::filesystem::path& root) noexcept {
+    for (const auto& grant : policy.grants) {
+        if (grant.root == root) {
+            continue;
+        }
+
+        if (pathWithin(grant.root, root) &&
+            !grantAllowsMutableRoot(grant)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 const FilesystemGrant* findMostSpecificGrant(
     const FilesystemPolicy& policy,
     const std::filesystem::path& resolvedPath) noexcept {
@@ -378,6 +395,14 @@ FilesystemAuthorization FilesystemBroker::authorizeMutableRoot(
         return deniedAuthorization(
             std::move(decision),
             "mutable root requires explicit read/write/create/remove grants");
+    }
+
+    if (hasRestrictedDescendantGrant(
+            policy_,
+            decision.resolvedPath)) {
+        return deniedAuthorization(
+            std::move(decision),
+            "mutable root would shadow a stricter descendant grant");
     }
 
     std::error_code error;

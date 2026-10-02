@@ -11,7 +11,7 @@ NativeSandboxPlatform nativeSandboxPlatform() noexcept {
     return NativeSandboxPlatform::Windows;
 #elif defined(__APPLE__) && defined(__MACH__)
     return NativeSandboxPlatform::MacOS;
-#elif defined(__linux__)
+#elif defined(__linux__) && !defined(__ANDROID__)
     return NativeSandboxPlatform::Linux;
 #else
     return NativeSandboxPlatform::Unsupported;
@@ -37,7 +37,7 @@ std::unique_ptr<SandboxBackend> createNativeSandboxBackend() {
     return createWindowsSandboxBackend();
 #elif defined(__APPLE__) && defined(__MACH__)
     return createMacOSSandboxBackend();
-#elif defined(__linux__)
+#elif defined(__linux__) && !defined(__ANDROID__)
     return createLinuxSandboxBackend();
 #else
     return {};

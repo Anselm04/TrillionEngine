@@ -12,6 +12,18 @@
 
 using namespace trillion::security;
 
+#if defined(__has_feature)
+#  if __has_feature(address_sanitizer)
+#    define TRILLION_TEST_ASAN 1
+#  endif
+#endif
+#if defined(__SANITIZE_ADDRESS__)
+#  define TRILLION_TEST_ASAN 1
+#endif
+#ifndef TRILLION_TEST_ASAN
+#  define TRILLION_TEST_ASAN 0
+#endif
+
 namespace {
 
 bool hasControl(

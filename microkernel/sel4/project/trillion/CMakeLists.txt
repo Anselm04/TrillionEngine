@@ -27,8 +27,7 @@ target_compile_options(trillion-memory-probe PRIVATE -Wall -Wextra -Werror)
 include(cpio)
 MakeCPIO(
     trillion-security-archive.o
-    "$<TARGET_FILE:trillion-ipc-probe>"
-    "$<TARGET_FILE:trillion-memory-probe>"
+    "$<TARGET_FILE:trillion-ipc-probe>;$<TARGET_FILE:trillion-memory-probe>"
 )
 
 add_executable(

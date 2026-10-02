@@ -37,13 +37,19 @@ void Engine::start() {
             "Engine lifecycle transition already in progress");
     }
 
+    stopRequested_ = false;
     state_ = EngineLifecycleState::Starting;
     try {
         modules_.startupAll();
         lastFailure_.reset();
         state_ = EngineLifecycleState::Running;
+
+        if (stopRequested_) {
+            performStop();
+        }
     } catch (...) {
         state_ = EngineLifecycleState::Stopped;
+        stopRequested_ = false;
         if (modules_.lastShutdownClean()) {
             recordFailure(
                 EngineFailureStage::Startup,
@@ -58,6 +64,21 @@ void Engine::start() {
 }
 
 void Engine::stop() noexcept {
+    if (state_ == EngineLifecycleState::Stopped ||
+        state_ == EngineLifecycleState::Stopping) {
+        return;
+    }
+
+    if (state_ == EngineLifecycleState::Starting ||
+        frameInProgress_) {
+        stopRequested_ = true;
+        return;
+    }
+
+    performStop();
+}
+
+void Engine::performStop() noexcept {
     if (state_ != EngineLifecycleState::Running) {
         return;
     }
@@ -65,6 +86,7 @@ void Engine::stop() noexcept {
     state_ = EngineLifecycleState::Stopping;
     const bool clean = modules_.shutdownAll();
     state_ = EngineLifecycleState::Stopped;
+    stopRequested_ = false;
 
     if (!clean) {
         recordFailure(
@@ -89,8 +111,13 @@ void Engine::runFrames(
          i < frameCount &&
          state_ == EngineLifecycleState::Running;
          ++i) {
+        frameInProgress_ = true;
         modules_.watchdogAll(fixedDeltaSeconds_);
+
         if (!modules_.allHealthy()) {
+            frameInProgress_ = false;
+            stopRequested_ = false;
+
             state_ = EngineLifecycleState::Stopping;
             const bool clean = modules_.shutdownAll();
             state_ = EngineLifecycleState::Stopped;
@@ -106,16 +133,33 @@ void Engine::runFrames(
                 "Module watchdog reported unhealthy state");
         }
 
+        if (stopRequested_) {
+            frameInProgress_ = false;
+            performStop();
+            break;
+        }
+
         try {
             update(fixedDeltaSeconds_);
         } catch (...) {
+            frameInProgress_ = false;
             recordFailure(
                 EngineFailureStage::Update,
                 "frame update callback failed");
+
+            if (stopRequested_) {
+                performStop();
+            }
             throw;
         }
 
+        frameInProgress_ = false;
         ++frameNumber_;
+
+        if (stopRequested_) {
+            performStop();
+            break;
+        }
     }
 }
 

@@ -60,6 +60,8 @@ public:
     [[nodiscard]] ModuleRegistry& modules() noexcept;
 
 private:
+    void performStop() noexcept;
+
     void recordFailure(
         EngineFailureStage stage,
         std::string_view message) noexcept;
@@ -70,6 +72,8 @@ private:
     std::optional<EngineFailure> lastFailure_;
     std::uint64_t frameNumber_{0};
     double fixedDeltaSeconds_{0.0};
+    bool stopRequested_{false};
+    bool frameInProgress_{false};
 };
 
 } // namespace trillion::core

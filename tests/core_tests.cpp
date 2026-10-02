@@ -126,6 +126,71 @@ struct HealthProbe final : trillion::core::Module {
     }
 };
 
+struct StopDuringStartupProbe final : trillion::core::Module {
+    trillion::core::Engine& engine;
+    std::uint32_t shutdownCalls{0};
+
+    explicit StopDuringStartupProbe(trillion::core::Engine& owner)
+        : engine(owner) {}
+
+    [[nodiscard]] std::string_view name() const noexcept override {
+        return "StopDuringStartupProbe";
+    }
+
+    void startup() override {
+        engine.stop();
+    }
+
+    void shutdown() noexcept override {
+        ++shutdownCalls;
+    }
+};
+
+struct StopDuringWatchdogProbe final : trillion::core::Module {
+    trillion::core::Engine& engine;
+    std::uint32_t watchdogCalls{0};
+    std::uint32_t shutdownCalls{0};
+
+    explicit StopDuringWatchdogProbe(trillion::core::Engine& owner)
+        : engine(owner) {}
+
+    [[nodiscard]] std::string_view name() const noexcept override {
+        return "StopDuringWatchdogProbe";
+    }
+
+    void startup() override {}
+
+    void shutdown() noexcept override {
+        ++shutdownCalls;
+    }
+
+    void watchdog(double) noexcept override {
+        ++watchdogCalls;
+        engine.stop();
+    }
+};
+
+struct ShutdownTimingProbe final : trillion::core::Module {
+    bool& callbackActive;
+    bool shutdownDuringCallback{false};
+    std::uint32_t shutdownCalls{0};
+
+    explicit ShutdownTimingProbe(bool& active)
+        : callbackActive(active) {}
+
+    [[nodiscard]] std::string_view name() const noexcept override {
+        return "ShutdownTimingProbe";
+    }
+
+    void startup() override {}
+
+    void shutdown() noexcept override {
+        shutdownDuringCallback =
+            shutdownDuringCallback || callbackActive;
+        ++shutdownCalls;
+    }
+};
+
 struct OrderedProbe final : trillion::core::Module {
     std::string_view moduleName;
     int id;
@@ -385,6 +450,88 @@ int main() {
         TRILLION_TEST_CHECK(
             healthEngine.lastFailure()->stage ==
             EngineFailureStage::Watchdog);
+    }
+
+    {
+        Engine startupStopEngine;
+        auto stopDuringStartup =
+            std::make_unique<StopDuringStartupProbe>(
+                startupStopEngine);
+        StopDuringStartupProbe* startupStopRaw =
+            stopDuringStartup.get();
+        startupStopEngine.addModule(
+            std::move(stopDuringStartup));
+
+        startupStopEngine.start();
+
+        TRILLION_TEST_CHECK(!startupStopEngine.running());
+        TRILLION_TEST_CHECK(
+            startupStopEngine.state() ==
+            EngineLifecycleState::Stopped);
+        TRILLION_TEST_CHECK(
+            startupStopRaw->shutdownCalls == 1);
+        TRILLION_TEST_CHECK(
+            !startupStopEngine.lastFailure().has_value());
+    }
+
+    {
+        Engine watchdogStopEngine;
+        auto stopDuringWatchdog =
+            std::make_unique<StopDuringWatchdogProbe>(
+                watchdogStopEngine);
+        StopDuringWatchdogProbe* watchdogStopRaw =
+            stopDuringWatchdog.get();
+        watchdogStopEngine.addModule(
+            std::move(stopDuringWatchdog));
+        watchdogStopEngine.start();
+
+        bool updateCalled = false;
+        watchdogStopEngine.runFrames(
+            1,
+            [&](double) {
+                updateCalled = true;
+            });
+
+        TRILLION_TEST_CHECK(!updateCalled);
+        TRILLION_TEST_CHECK(!watchdogStopEngine.running());
+        TRILLION_TEST_CHECK(
+            watchdogStopEngine.state() ==
+            EngineLifecycleState::Stopped);
+        TRILLION_TEST_CHECK(
+            watchdogStopRaw->watchdogCalls == 1);
+        TRILLION_TEST_CHECK(
+            watchdogStopRaw->shutdownCalls == 1);
+    }
+
+    {
+        bool callbackActive = false;
+        Engine callbackStopEngine;
+        auto timing =
+            std::make_unique<ShutdownTimingProbe>(
+                callbackActive);
+        ShutdownTimingProbe* timingRaw = timing.get();
+        callbackStopEngine.addModule(std::move(timing));
+        callbackStopEngine.start();
+
+        callbackStopEngine.runFrames(
+            8,
+            [&](double) {
+                callbackActive = true;
+                callbackStopEngine.stop();
+                TRILLION_TEST_CHECK(
+                    callbackStopEngine.running());
+                TRILLION_TEST_CHECK(
+                    timingRaw->shutdownCalls == 0);
+                callbackActive = false;
+            });
+
+        TRILLION_TEST_CHECK(!callbackStopEngine.running());
+        TRILLION_TEST_CHECK(
+            callbackStopEngine.frameNumber() == 1);
+        TRILLION_TEST_CHECK(
+            timingRaw->shutdownCalls == 1);
+        TRILLION_TEST_CHECK(
+            !timingRaw->shutdownDuringCallback);
     }
 
     {

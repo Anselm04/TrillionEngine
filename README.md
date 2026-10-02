@@ -23,6 +23,13 @@ Completed so far:
 - Window abstraction
 - Headless window backend for dedicated servers and automated tests
 - Platform automated tests
+- Core runtime API/version and result/error contracts
+- Platform target and native-target detection contracts
+- Device-adaptive runtime profile and capability contracts
+- Restricted-console adapter sockets for Xbox, PlayStation and Nintendo families
+- Public-toolchain cross-compilation for Linux ARM64, Linux RISC-V64, Android ARM64/x86-64, WebAssembly, Windows ARM64 and iOS/iPadOS ARM64
+- Release-safe automated test checks that remain active with NDEBUG
+- AddressSanitizer and UndefinedBehaviorSanitizer CI verification
 - Clean-room/legal engineering policy
 - Third-party dependency register
 

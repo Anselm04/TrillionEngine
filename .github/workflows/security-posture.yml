@@ -1,0 +1,31 @@
+name: TrillionEngine Security Posture
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '41 4 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  posture:
+    name: Security posture invariants
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify integrated security posture
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/verify_security_posture.py .

@@ -1,6 +1,6 @@
 # TrillionEngine Developer Program
 
-The TrillionEngine Developer Program gives approved developers and studios access to the TrillionEngine SDK, development tools, documentation and TrillionEngine capabilities approved for their project.
+The TrillionEngine Developer Program gives approved developers and studios access to the TrillionEngine SDK, development tools, documentation and TrillionEngine capabilities approved for their project. TrillionEngine uses a language-agnostic integration model so approved projects can connect through supported bindings and adapters regardless of the programming language used to build the game.
 
 ## How access works
 
@@ -9,6 +9,14 @@ Developers and studios apply for access and provide information about themselves
 Applications are reviewed before access is granted. Approval is project-based and access is limited to the SDK, tools, TrillionEngine capabilities and services approved for that developer or studio.
 
 ## Developer Program criteria
+
+Source code, plugins, adapters, binaries or other executable components submitted for TrillionEngine integration may be required to pass testing in an isolated TrillionEngine developer sandbox before approval. The sandbox review is intended to detect harmful, unauthorized or unsafe behavior that could affect TrillionEngine, its systems, other developers, or protected proprietary technology.
+
+Code that attempts unauthorized filesystem access, credential access, privilege escalation, arbitrary host execution, sandbox escape, destructive behavior, hidden network activity, tampering with TrillionEngine internals, or other prohibited actions may be rejected, quarantined or require correction before access is granted.
+
+Passing sandbox testing does not grant unrestricted engine access. Approved code remains limited to the interfaces and capabilities authorized for that developer and project.
+
+
 
 Applicants may be required to provide and verify:
 

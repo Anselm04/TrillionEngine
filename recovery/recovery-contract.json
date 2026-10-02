@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "engine": "TrillionEngine",
+  "principle": "Every recoverable authority, state store, artifact source, deployment surface, and future dependency must declare a recovery adapter before production dependence.",
+  "states": [
+    "unregistered",
+    "registered",
+    "snapshot-capable",
+    "restore-tested",
+    "replicated",
+    "production-recoverable"
+  ],
+  "recovery_pipeline": [
+    "discover",
+    "snapshot",
+    "identify",
+    "checksum",
+    "encrypt",
+    "replicate",
+    "retrieve",
+    "verify",
+    "restore",
+    "rebuild",
+    "revalidate",
+    "promote"
+  ],
+  "classes": [
+    {
+      "id": "source-control",
+      "required": true,
+      "description": "Git repositories, complete history, refs, tags, branches, submodules and source snapshots."
+    },
+    {
+      "id": "repository-metadata",
+      "required": true,
+      "description": "Issues, pull requests, comments, releases, workflows, branch metadata and review history."
+    },
+    {
+      "id": "build-artifacts",
+      "required": true,
+      "description": "Verified engine binaries, SDK packages, symbols, manifests, checksums and reproducible-build evidence."
+    },
+    {
+      "id": "package-registry",
+      "required": true,
+      "description": "Future engine SDK, plugins, packages, toolchains and dependency mirrors."
+    },
+    {
+      "id": "database",
+      "required": true,
+      "description": "Future relational, document, vector, telemetry or game-service data stores, including point-in-time recovery capability."
+    },
+    {
+      "id": "object-storage",
+      "required": true,
+      "description": "Assets, build outputs, logs, crash dumps, user-generated content and large binary state."
+    },
+    {
+      "id": "queue-event-stream",
+      "required": true,
+      "description": "Durable queues, event streams, job state and replayable operational messages."
+    },
+    {
+      "id": "cache",
+      "required": true,
+      "description": "Caches must declare whether they are disposable, rebuildable, or state-bearing and therefore recoverable."
+    },
+    {
+      "id": "identity-access",
+      "required": true,
+      "description": "Owner access, organization membership, MFA recovery, service identities and emergency access procedures."
+    },
+    {
+      "id": "secrets-credentials",
+      "required": true,
+      "description": "Recovery inventory, rotation procedures and re-issuance paths. Secret values must never be stored in recovery source archives."
+    },
+    {
+      "id": "signing-trust",
+      "required": true,
+      "description": "Code signing, package signing, console signing, release trust roots and certificate replacement procedures."
+    },
+    {
+      "id": "deployment-provider",
+      "required": true,
+      "description": "Cloud, bare-metal, container, edge, build farm, dedicated server and remote execution environments."
+    },
+    {
+      "id": "dns-domain",
+      "required": true,
+      "description": "Domains, DNS state, registrar ownership and failover/reconstruction procedures."
+    },
+    {
+      "id": "payments-commerce",
+      "required": true,
+      "description": "Future commerce, subscriptions, entitlements, marketplace, payout and billing integrations."
+    },
+    {
+      "id": "external-integrations",
+      "required": true,
+      "description": "Third-party APIs, webhooks, OAuth connections, plugins and provider-specific recovery adapters."
+    },
+    {
+      "id": "observability",
+      "required": true,
+      "description": "Logs, metrics, traces, dashboards, alert definitions, crash reporting and incident evidence."
+    },
+    {
+      "id": "console-platform",
+      "required": true,
+      "description": "Restricted console SDK environments, approved toolchains, platform configuration and certification evidence without backing up prohibited vendor material."
+    },
+    {
+      "id": "generated-products",
+      "required": true,
+      "description": "RideGlobal, AppForge-generated projects and future TrillionEngine products, including exact engine/toolchain compatibility identity."
+    },
+    {
+      "id": "infrastructure-definition",
+      "required": true,
+      "description": "Infrastructure-as-code, deployment manifests, machine images, build images and environment reconstruction specifications."
+    },
+    {
+      "id": "future-unknown",
+      "required": true,
+      "description": "Versioned extension point for future stateful or privileged technology not known today."
+    }
+  ],
+  "objectives": {
+    "repository_rpo": "one trusted main commit",
+    "repository_rto_target_minutes": 15,
+    "total_loss_rto_class": "measured per dependency class and reduced continuously through drills",
+    "rule": "No RTO or RPO is considered proven until measured by a clean-environment recovery drill."
+  }
+}

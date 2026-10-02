@@ -10,6 +10,7 @@ namespace trillion::third_party {
 
 enum class RejectionCode {
     MissingIdentity,
+    InvalidDigest,
     UnsupportedApi,
     Revoked,
     MissingSignature,

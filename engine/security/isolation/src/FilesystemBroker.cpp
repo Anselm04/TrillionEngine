@@ -421,6 +421,7 @@ FilesystemAuthorization FilesystemBroker::authorizeReadOnlyPath(
             "read-only path identity could not be established");
     }
 
+    const auto anchor = nearestExistingAncestor(resolvedPath);
     return FilesystemAuthorization{
         std::move(decision),
         BrokeredFilesystemPath{
@@ -430,10 +431,10 @@ FilesystemAuthorization FilesystemBroker::authorizeReadOnlyPath(
             true,
             identity.device,
             identity.object,
-            nearestExistingAncestor(resolvedPath).path,
-            nearestExistingAncestor(resolvedPath).identity.available,
-            nearestExistingAncestor(resolvedPath).identity.device,
-            nearestExistingAncestor(resolvedPath).identity.object
+            anchor.path,
+            anchor.identity.available,
+            anchor.identity.device,
+            anchor.identity.object
         }
     };
 }
@@ -483,6 +484,7 @@ FilesystemAuthorization FilesystemBroker::authorizeMutableRoot(
             "mutable root identity could not be established");
     }
 
+    const auto anchor = nearestExistingAncestor(resolvedPath);
     return FilesystemAuthorization{
         std::move(decision),
         BrokeredFilesystemPath{
@@ -492,10 +494,10 @@ FilesystemAuthorization FilesystemBroker::authorizeMutableRoot(
             true,
             identity.device,
             identity.object,
-            nearestExistingAncestor(resolvedPath).path,
-            nearestExistingAncestor(resolvedPath).identity.available,
-            nearestExistingAncestor(resolvedPath).identity.device,
-            nearestExistingAncestor(resolvedPath).identity.object
+            anchor.path,
+            anchor.identity.available,
+            anchor.identity.device,
+            anchor.identity.object
         }
     };
 }

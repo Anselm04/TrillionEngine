@@ -21,6 +21,7 @@ jobs:
     timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
+      TRILLION_RECOVERY_ALERT_WEBHOOK: ${{ secrets.TRILLION_RECOVERY_ALERT_WEBHOOK }}
 
     steps:
       - name: Check recovery workflow health
@@ -94,6 +95,13 @@ jobs:
             gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
           else
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi
+
+          if [ -n "${TRILLION_RECOVERY_ALERT_WEBHOOK:-}" ]; then
+            payload="$(jq -n --arg title "$title" --arg report "${{ steps.health.outputs.report }}"               '{event:"trillionengine_recovery_unhealthy",title:$title,report:$report}')"
+            curl --fail --silent --show-error               --connect-timeout 5 --max-time 10               -H 'Content-Type: application/json'               --data "$payload"               "$TRILLION_RECOVERY_ALERT_WEBHOOK"
+          else
+            echo "::warning::No independent recovery alert webhook configured; GitHub issue escalation is the active alert path."
           fi
 
           exit 1

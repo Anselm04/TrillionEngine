@@ -59,7 +59,7 @@ int main() {
 
         WorkloadSupervisor supervisor(backend);
         const auto result = supervisor.launch(
-            {"partner.renderer", "/sandbox/adapter"},
+            {"partner.renderer", "/sandbox/adapter", "/sandbox/root", {}},
             IsolationPolicy::pitBullDefault());
 
         TRILLION_TEST_CHECK(

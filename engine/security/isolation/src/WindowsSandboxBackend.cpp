@@ -299,23 +299,25 @@ public:
                     DELETE,
                 SUB_CONTAINERS_AND_OBJECTS_INHERIT,
                 rootGrant)) {
+            (void)DeleteAppContainerProfile(profileName.c_str());
             FreeSid(appContainerSid);
             return false;
         }
         grants.push_back(std::move(rootGrant));
 
-        PathGrant executableGrant;
+        PathGrant runtimeGrant;
         if (!grantPath(
-                executable,
+                executablePath.parent_path().wstring(),
                 appContainerSid,
                 FILE_GENERIC_READ | FILE_GENERIC_EXECUTE,
-                NO_INHERITANCE,
-                executableGrant)) {
+                SUB_CONTAINERS_AND_OBJECTS_INHERIT,
+                runtimeGrant)) {
             restoreAll(grants);
+            (void)DeleteAppContainerProfile(profileName.c_str());
             FreeSid(appContainerSid);
             return false;
         }
-        grants.push_back(std::move(executableGrant));
+        grants.push_back(std::move(runtimeGrant));
 
         for (const auto& readOnlyPath : workload.readOnlyPaths) {
             const auto path =
@@ -323,6 +325,7 @@ public:
                     .lexically_normal();
             if (error || !std::filesystem::exists(path, error)) {
                 restoreAll(grants);
+                (void)DeleteAppContainerProfile(profileName.c_str());
                 FreeSid(appContainerSid);
                 return false;
             }
@@ -353,6 +356,7 @@ public:
         HANDLE job = CreateJobObjectW(nullptr, nullptr);
         if (job == nullptr) {
             restoreAll(grants);
+            (void)DeleteAppContainerProfile(profileName.c_str());
             FreeSid(appContainerSid);
             return false;
         }

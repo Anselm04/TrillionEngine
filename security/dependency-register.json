@@ -31,6 +31,10 @@
     {
       "name": "github/codeql-action",
       "policy": "must be pinned to a full immutable commit SHA"
+    },
+    {
+      "name": "actions/attest-build-provenance",
+      "policy": "must be pinned to a full immutable commit SHA and used only with least-required attestation permissions"
     }
   ],
   "future_dependency_requirements": [

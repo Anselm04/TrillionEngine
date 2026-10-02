@@ -57,8 +57,11 @@
     "github_actions_must_be_sha_pinned": true,
     "recovery_required_before_production_dependency": true,
     "two_independent_offsite_copies_required_for_production_recovery": true,
-    "observability_is_never_a_privileged_authority": true,
-    "observability_outage_must_not_weaken_security": true
+    "security_authority_is_first_party": true,
+    "external_security_runtime_dependencies_forbidden": true,
+    "external_observability_runtime_dependencies_forbidden": true,
+    "external_security_control_plane_forbidden": true,
+    "external_telemetry_export_disabled_by_default": true
   },
   "evidence_rules": {
     "compiled_is_not_runtime_verified": true,

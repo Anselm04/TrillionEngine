@@ -110,8 +110,6 @@ int main(int argc, char** argv) {
     TRILLION_TEST_CHECK(hasControl(
         capabilities, IsolationControl::CpuQuota));
     TRILLION_TEST_CHECK(hasControl(
-        capabilities, IsolationControl::MemoryQuota));
-    TRILLION_TEST_CHECK(hasControl(
         capabilities, IsolationControl::CrashContainment));
     TRILLION_TEST_CHECK(hasControl(
         capabilities, IsolationControl::RestartableWorkload));
@@ -123,6 +121,8 @@ int main(int argc, char** argv) {
         backend->name() == "trillion-windows-native");
     TRILLION_TEST_CHECK(hasControl(
         capabilities, IsolationControl::ChildProcessRestricted));
+    TRILLION_TEST_CHECK(hasControl(
+        capabilities, IsolationControl::MemoryQuota));
 #elif defined(__APPLE__) && defined(__MACH__)
     TRILLION_TEST_CHECK(
         nativeSandboxPlatform() == NativeSandboxPlatform::MacOS);
@@ -130,6 +130,8 @@ int main(int argc, char** argv) {
         backend->name() == "trillion-macos-native");
     TRILLION_TEST_CHECK(hasControl(
         capabilities, IsolationControl::NetworkDenyByDefault));
+    TRILLION_TEST_CHECK(!hasControl(
+        capabilities, IsolationControl::MemoryQuota));
 #elif defined(__linux__) && !defined(__ANDROID__)
     TRILLION_TEST_CHECK(
         nativeSandboxPlatform() == NativeSandboxPlatform::Linux);
@@ -137,6 +139,8 @@ int main(int argc, char** argv) {
         backend->name() == "trillion-linux-native");
     TRILLION_TEST_CHECK(hasControl(
         capabilities, IsolationControl::ChildProcessRestricted));
+    TRILLION_TEST_CHECK(hasControl(
+        capabilities, IsolationControl::MemoryQuota));
 #else
     TRILLION_TEST_CHECK(false);
 #endif

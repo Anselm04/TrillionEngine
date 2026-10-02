@@ -7,7 +7,6 @@
 #include <aclapi.h>
 #include <userenv.h>
 
-#include <algorithm>
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
@@ -31,17 +30,24 @@ std::wstring widen(const std::string& text) {
     }
 
     const int size = MultiByteToWideChar(
-        CP_UTF8, MB_ERR_INVALID_CHARS, text.data(),
-        static_cast<int>(text.size()), nullptr, 0);
-
+        CP_UTF8,
+        MB_ERR_INVALID_CHARS,
+        text.data(),
+        static_cast<int>(text.size()),
+        nullptr,
+        0);
     if (size <= 0) {
         return {};
     }
 
     std::wstring result(static_cast<std::size_t>(size), L'\0');
     if (MultiByteToWideChar(
-            CP_UTF8, MB_ERR_INVALID_CHARS, text.data(),
-            static_cast<int>(text.size()), result.data(), size) != size) {
+            CP_UTF8,
+            MB_ERR_INVALID_CHARS,
+            text.data(),
+            static_cast<int>(text.size()),
+            result.data(),
+            size) != size) {
         return {};
     }
     return result;
@@ -62,7 +68,6 @@ std::wstring profileNameFor(const std::string& workloadId) {
     if (clean.size() > kMaxSuffix) {
         clean.resize(kMaxSuffix);
     }
-
     return widen("Trillion." + clean);
 }
 
@@ -82,22 +87,21 @@ bool createOrDeriveProfile(const std::wstring& profileName, PSID* sid) {
             profileName.c_str(),
             sid);
     }
-
     return SUCCEEDED(result) && *sid != nullptr;
 }
 
-struct DirectoryGrant {
+struct PathGrant {
     std::wstring path;
     PSECURITY_DESCRIPTOR originalDescriptor{nullptr};
     PACL originalDacl{nullptr};
 };
 
-bool grantSandboxPath(
+bool grantPath(
     const std::wstring& path,
     PSID appContainerSid,
     ACCESS_MASK permissions,
     DWORD inheritance,
-    DirectoryGrant& grant) {
+    PathGrant& grant) {
     PSECURITY_DESCRIPTOR descriptor = nullptr;
     PACL oldDacl = nullptr;
 
@@ -110,7 +114,6 @@ bool grantSandboxPath(
         &oldDacl,
         nullptr,
         &descriptor);
-
     if (readResult != ERROR_SUCCESS) {
         return false;
     }
@@ -121,8 +124,7 @@ bool grantSandboxPath(
     access.grfInheritance = inheritance;
     access.Trustee.TrusteeForm = TRUSTEE_IS_SID;
     access.Trustee.TrusteeType = TRUSTEE_IS_UNKNOWN;
-    access.Trustee.ptstrName =
-        reinterpret_cast<LPWSTR>(appContainerSid);
+    access.Trustee.ptstrName = static_cast<LPWSTR>(appContainerSid);
 
     PACL newDacl = nullptr;
     const DWORD aclResult = SetEntriesInAclW(
@@ -130,7 +132,6 @@ bool grantSandboxPath(
         &access,
         oldDacl,
         &newDacl);
-
     if (aclResult != ERROR_SUCCESS) {
         LocalFree(descriptor);
         return false;
@@ -144,7 +145,6 @@ bool grantSandboxPath(
         nullptr,
         newDacl,
         nullptr);
-
     LocalFree(newDacl);
 
     if (writeResult != ERROR_SUCCESS) {
@@ -158,7 +158,7 @@ bool grantSandboxPath(
     return true;
 }
 
-void restoreSandboxDirectory(DirectoryGrant& grant) {
+void restoreGrant(PathGrant& grant) {
     if (grant.originalDescriptor == nullptr || grant.path.empty()) {
         return;
     }
@@ -177,19 +177,25 @@ void restoreSandboxDirectory(DirectoryGrant& grant) {
     grant.originalDacl = nullptr;
 }
 
+void restoreAll(std::vector<PathGrant>& grants) {
+    for (auto& grant : grants) {
+        restoreGrant(grant);
+    }
+}
+
 struct ProcessRecord {
     HANDLE process{nullptr};
     HANDLE job{nullptr};
     std::wstring profileName;
-    std::vector<DirectoryGrant> pathGrants;
+    std::vector<PathGrant> grants;
 };
 
 void cleanupRecord(ProcessRecord& record) {
     if (record.job != nullptr) {
-        TerminateJobObject(record.job, 1);
+        (void)TerminateJobObject(record.job, 1);
     }
     if (record.process != nullptr) {
-        WaitForSingleObject(record.process, 5000);
+        (void)WaitForSingleObject(record.process, 5000);
         CloseHandle(record.process);
         record.process = nullptr;
     }
@@ -198,11 +204,7 @@ void cleanupRecord(ProcessRecord& record) {
         record.job = nullptr;
     }
 
-    for (auto& grant : record.pathGrants) {
-        for (auto& pathGrant : grants) {
-                restoreSandboxDirectory(pathGrant);
-            }
-    }
+    restoreAll(record.grants);
 
     if (!record.profileName.empty()) {
         (void)DeleteAppContainerProfile(record.profileName.c_str());
@@ -252,19 +254,27 @@ public:
             }
         }
 
-        std::error_code fsError;
+        std::error_code error;
         const auto rootPath =
-            std::filesystem::absolute(workload.sandboxRoot, fsError)
+            std::filesystem::absolute(workload.sandboxRoot, error)
                 .lexically_normal();
-        if (fsError) {
-            return false;
-        }
-        std::filesystem::create_directories(rootPath, fsError);
-        if (fsError || !std::filesystem::is_directory(rootPath, fsError)) {
+        if (error) {
             return false;
         }
 
-        const std::wstring executable = widen(workload.executable);
+        std::filesystem::create_directories(rootPath, error);
+        if (error || !std::filesystem::is_directory(rootPath, error)) {
+            return false;
+        }
+
+        const auto executablePath =
+            std::filesystem::absolute(workload.executable, error)
+                .lexically_normal();
+        if (error || !std::filesystem::is_regular_file(executablePath, error)) {
+            return false;
+        }
+
+        const std::wstring executable = executablePath.wstring();
         const std::wstring root = rootPath.wstring();
         const std::wstring profileName = profileNameFor(workload.workloadId);
         if (executable.empty() || root.empty() || profileName.empty()) {
@@ -276,11 +286,11 @@ public:
             return false;
         }
 
-        std::vector<DirectoryGrant> grants;
+        std::vector<PathGrant> grants;
         grants.reserve(2 + workload.readOnlyPaths.size());
 
-        DirectoryGrant rootGrant;
-        if (!grantSandboxPath(
+        PathGrant rootGrant;
+        if (!grantPath(
                 root,
                 appContainerSid,
                 FILE_GENERIC_READ |
@@ -294,67 +304,55 @@ public:
         }
         grants.push_back(std::move(rootGrant));
 
-        DirectoryGrant executableGrant;
-        if (!grantSandboxPath(
+        PathGrant executableGrant;
+        if (!grantPath(
                 executable,
                 appContainerSid,
                 FILE_GENERIC_READ | FILE_GENERIC_EXECUTE,
                 NO_INHERITANCE,
                 executableGrant)) {
-            for (auto& grant : grants) {
-                for (auto& pathGrant : grants) {
-                restoreSandboxDirectory(pathGrant);
-            }
-            }
+            restoreAll(grants);
             FreeSid(appContainerSid);
             return false;
         }
         grants.push_back(std::move(executableGrant));
 
         for (const auto& readOnlyPath : workload.readOnlyPaths) {
-            const auto absoluteReadOnly =
-                std::filesystem::absolute(readOnlyPath, fsError)
+            const auto path =
+                std::filesystem::absolute(readOnlyPath, error)
                     .lexically_normal();
-            if (fsError || !std::filesystem::exists(absoluteReadOnly, fsError)) {
-                for (auto& grant : grants) {
-                    for (auto& pathGrant : grants) {
-                restoreSandboxDirectory(pathGrant);
-            }
-                }
+            if (error || !std::filesystem::exists(path, error)) {
+                restoreAll(grants);
                 FreeSid(appContainerSid);
                 return false;
             }
 
-            DirectoryGrant readGrant;
-            const DWORD inheritance =
-                std::filesystem::is_directory(absoluteReadOnly, fsError)
-                    ? SUB_CONTAINERS_AND_OBJECTS_INHERIT
-                    : NO_INHERITANCE;
-            if (fsError ||
-                !grantSandboxPath(
-                    absoluteReadOnly.wstring(),
-                    appContainerSid,
-                    FILE_GENERIC_READ | FILE_GENERIC_EXECUTE,
-                    inheritance,
-                    readGrant)) {
-                for (auto& grant : grants) {
-                    for (auto& pathGrant : grants) {
-                restoreSandboxDirectory(pathGrant);
-            }
-                }
+            const bool isDirectory = std::filesystem::is_directory(path, error);
+            if (error) {
+                restoreAll(grants);
                 FreeSid(appContainerSid);
                 return false;
             }
-            grants.push_back(std::move(readGrant));
+
+            PathGrant grant;
+            if (!grantPath(
+                    path.wstring(),
+                    appContainerSid,
+                    FILE_GENERIC_READ | FILE_GENERIC_EXECUTE,
+                    isDirectory
+                        ? SUB_CONTAINERS_AND_OBJECTS_INHERIT
+                        : NO_INHERITANCE,
+                    grant)) {
+                restoreAll(grants);
+                FreeSid(appContainerSid);
+                return false;
+            }
+            grants.push_back(std::move(grant));
         }
 
         HANDLE job = CreateJobObjectW(nullptr, nullptr);
         if (job == nullptr) {
-            for (auto& grant : grants) {
-                for (auto& pathGrant : grants) {
-                restoreSandboxDirectory(pathGrant);
-            }
-            }
+            restoreAll(grants);
             FreeSid(appContainerSid);
             return false;
         }
@@ -378,21 +376,20 @@ public:
                 &limits,
                 sizeof(limits))) {
             CloseHandle(job);
-            for (auto& pathGrant : grants) {
-                restoreSandboxDirectory(pathGrant);
-            }
+            restoreAll(grants);
             FreeSid(appContainerSid);
             return false;
         }
 
         SIZE_T attributeBytes = 0;
         (void)InitializeProcThreadAttributeList(
-            nullptr, 1, 0, &attributeBytes);
+            nullptr,
+            1,
+            0,
+            &attributeBytes);
         if (attributeBytes == 0) {
             CloseHandle(job);
-            for (auto& pathGrant : grants) {
-                restoreSandboxDirectory(pathGrant);
-            }
+            restoreAll(grants);
             FreeSid(appContainerSid);
             return false;
         }
@@ -403,20 +400,18 @@ public:
                 attributeStorage.data());
 
         if (!InitializeProcThreadAttributeList(
-                attributeList, 1, 0, &attributeBytes)) {
+                attributeList,
+                1,
+                0,
+                &attributeBytes)) {
             CloseHandle(job);
-            for (auto& pathGrant : grants) {
-                restoreSandboxDirectory(pathGrant);
-            }
+            restoreAll(grants);
             FreeSid(appContainerSid);
             return false;
         }
 
         SECURITY_CAPABILITIES securityCapabilities{};
         securityCapabilities.AppContainerSid = appContainerSid;
-        securityCapabilities.Capabilities = nullptr;
-        securityCapabilities.CapabilityCount = 0;
-        securityCapabilities.Reserved = 0;
 
         if (!UpdateProcThreadAttribute(
                 attributeList,
@@ -428,9 +423,7 @@ public:
                 nullptr)) {
             DeleteProcThreadAttributeList(attributeList);
             CloseHandle(job);
-            for (auto& pathGrant : grants) {
-                restoreSandboxDirectory(pathGrant);
-            }
+            restoreAll(grants);
             FreeSid(appContainerSid);
             return false;
         }
@@ -438,13 +431,19 @@ public:
         STARTUPINFOEXW startup{};
         startup.StartupInfo.cb = sizeof(startup);
         startup.lpAttributeList = attributeList;
+
         PROCESS_INFORMATION processInfo{};
 
         std::vector<wchar_t> environment;
-        const auto appendEnvironment = [&environment](const std::wstring& entry) {
-            environment.insert(environment.end(), entry.begin(), entry.end());
-            environment.push_back(L'\0');
-        };
+        const auto appendEnvironment =
+            [&environment](const std::wstring& entry) {
+                environment.insert(
+                    environment.end(),
+                    entry.begin(),
+                    entry.end());
+                environment.push_back(L'\0');
+            };
+
         appendEnvironment(L"PATH=C:\\Windows\\System32");
         appendEnvironment(L"TRILLION_SANDBOX=1");
         appendEnvironment(L"TRILLION_SANDBOX_ROOT=" + root);
@@ -473,31 +472,25 @@ public:
 
         if (!created) {
             CloseHandle(job);
-            for (auto& pathGrant : grants) {
-                restoreSandboxDirectory(pathGrant);
-            }
+            restoreAll(grants);
             return false;
         }
 
         if (!AssignProcessToJobObject(job, processInfo.hProcess)) {
-            TerminateProcess(processInfo.hProcess, 1);
+            (void)TerminateProcess(processInfo.hProcess, 1);
             CloseHandle(processInfo.hThread);
             CloseHandle(processInfo.hProcess);
             CloseHandle(job);
-            for (auto& pathGrant : grants) {
-                restoreSandboxDirectory(pathGrant);
-            }
+            restoreAll(grants);
             return false;
         }
 
         if (ResumeThread(processInfo.hThread) == static_cast<DWORD>(-1)) {
-            TerminateJobObject(job, 1);
+            (void)TerminateJobObject(job, 1);
             CloseHandle(processInfo.hThread);
             CloseHandle(processInfo.hProcess);
             CloseHandle(job);
-            for (auto& pathGrant : grants) {
-                restoreSandboxDirectory(pathGrant);
-            }
+            restoreAll(grants);
             return false;
         }
 
@@ -514,6 +507,7 @@ public:
                     std::move(grants)
                 });
         }
+
         return true;
     }
 

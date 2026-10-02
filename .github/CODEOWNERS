@@ -12,3 +12,10 @@
 /engine/core/ @Anselm04
 /engine/platform/ @Anselm04
 /engine/domains/01_core_runtime/ @Anselm04
+
+# Third-party ecosystem and partner boundaries
+/third_party/ @Anselm04
+/schemas/third-party-*.json @Anselm04
+/engine/integrations/third_party/ @Anselm04
+/docs/THIRD_PARTY_SECURITY_MODEL.md @Anselm04
+/docs/CERTIFIED_PARTNER_PROGRAM.md @Anselm04

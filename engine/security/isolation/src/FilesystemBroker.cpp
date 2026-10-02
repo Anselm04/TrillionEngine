@@ -170,28 +170,7 @@ FilesystemAuthorization deniedAuthorization(
     return FilesystemAuthorization{std::move(decision), {}};
 }
 
-BrokeredFilesystemPath makeBrokeredPath(
-    const std::filesystem::path& resolvedPath,
-    FilesystemAccess access,
-    BrokeredPathScope scope,
-    bool requireIdentity,
-    bool& success) {
-    const auto identity = readObjectIdentity(resolvedPath);
-    if (requireIdentity && !identity.available) {
-        success = false;
-        return {};
-    }
 
-    success = true;
-    return BrokeredFilesystemPath{
-        resolvedPath,
-        access,
-        scope,
-        identity.available,
-        identity.device,
-        identity.object
-    };
-}
 
 } // namespace
 
@@ -323,22 +302,17 @@ FilesystemAuthorization FilesystemBroker::authorizePath(
             "brokered path requires an explicit filesystem grant");
     }
 
-    bool success = false;
-    auto path = makeBrokeredPath(
-        decision.resolvedPath,
-        access,
-        BrokeredPathScope::SingleOperation,
-        false,
-        success);
-    if (!success) {
-        return deniedAuthorization(
-            std::move(decision),
-            "brokered path could not be created safely");
-    }
-
+    const auto identity = readObjectIdentity(decision.resolvedPath);
     return FilesystemAuthorization{
         std::move(decision),
-        std::move(path)
+        BrokeredFilesystemPath{
+            decision.resolvedPath,
+            access,
+            BrokeredPathScope::SingleOperation,
+            identity.available,
+            identity.device,
+            identity.object
+        }
     };
 }
 
@@ -369,14 +343,8 @@ FilesystemAuthorization FilesystemBroker::authorizeReadOnlyPath(
             "read-only path must resolve to an existing object");
     }
 
-    bool success = false;
-    auto path = makeBrokeredPath(
-        decision.resolvedPath,
-        FilesystemAccess::Read,
-        BrokeredPathScope::ReadOnly,
-        true,
-        success);
-    if (!success) {
+    const auto identity = readObjectIdentity(decision.resolvedPath);
+    if (!identity.available) {
         return deniedAuthorization(
             std::move(decision),
             "read-only path identity could not be established");
@@ -384,7 +352,14 @@ FilesystemAuthorization FilesystemBroker::authorizeReadOnlyPath(
 
     return FilesystemAuthorization{
         std::move(decision),
-        std::move(path)
+        BrokeredFilesystemPath{
+            decision.resolvedPath,
+            FilesystemAccess::Read,
+            BrokeredPathScope::ReadOnly,
+            true,
+            identity.device,
+            identity.object
+        }
     };
 }
 
@@ -417,14 +392,8 @@ FilesystemAuthorization FilesystemBroker::authorizeMutableRoot(
             "mutable root must resolve to an existing directory");
     }
 
-    bool success = false;
-    auto path = makeBrokeredPath(
-        decision.resolvedPath,
-        FilesystemAccess::Write,
-        BrokeredPathScope::MutableRoot,
-        true,
-        success);
-    if (!success) {
+    const auto identity = readObjectIdentity(decision.resolvedPath);
+    if (!identity.available) {
         return deniedAuthorization(
             std::move(decision),
             "mutable root identity could not be established");
@@ -432,7 +401,14 @@ FilesystemAuthorization FilesystemBroker::authorizeMutableRoot(
 
     return FilesystemAuthorization{
         std::move(decision),
-        std::move(path)
+        BrokeredFilesystemPath{
+            decision.resolvedPath,
+            FilesystemAccess::Write,
+            BrokeredPathScope::MutableRoot,
+            true,
+            identity.device,
+            identity.object
+        }
     };
 }
 

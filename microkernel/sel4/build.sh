@@ -22,7 +22,14 @@ rm -rf "$WORKSPACE"
 mkdir -p "$WORKSPACE"
 cd "$WORKSPACE"
 
-repo init     -u https://github.com/seL4/sel4test-manifest.git     -b "$SEL4_RELEASE"     --depth=1
+repo init \
+    -u https://github.com/seL4/sel4test-manifest.git \
+    -b "refs/tags/$SEL4_RELEASE" \
+    --depth=1
+
+manifest_commit="$(git -C .repo/manifests rev-parse HEAD)"
+test "$manifest_commit" = "$SEL4TEST_MANIFEST_COMMIT"
+
 repo sync -c --no-tags --no-clone-bundle
 
 actual_kernel="$(git -C kernel rev-parse HEAD)"

@@ -1,5 +1,7 @@
 #include "trillion/security/WorkloadSupervisor.hpp"
 
+#include <utility>
+
 namespace trillion::security {
 
 WorkloadSupervisor::WorkloadSupervisor(SandboxBackend& backend)

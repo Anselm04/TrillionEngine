@@ -29,3 +29,9 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/verify_security_posture.py .
+
+      - name: Test posture verifier parsing
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tests/security_posture_action_parser_tests.py

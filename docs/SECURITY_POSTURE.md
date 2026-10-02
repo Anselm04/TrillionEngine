@@ -16,7 +16,7 @@ The dedicated CI gate is:
 
 ## What the posture gate protects
 
-The gate cross-checks repository governance, the Pit Bull isolation policy, universal deny-by-default filesystem policy, the third-party security boundary, supply-chain rules, recovery requirements, observability authority boundaries, native security regression tests, and SHA-pinned GitHub Actions.
+The gate cross-checks repository governance, the Pit Bull isolation policy, universal deny-by-default filesystem policy, the external-code security boundary, supply-chain rules, recovery requirements, first-party observability authority, native security regression tests, and SHA-pinned GitHub Actions.
 
 It is intentionally stricter than a documentation check. A document can describe a control without implementing it, so the verifier checks the machine-readable policy and selected implementation seams together.
 
@@ -40,10 +40,10 @@ The required check set includes the posture gate itself so that, once GitHub's e
 
 ## Recovery
 
-GitHub Actions artifacts are explicitly treated as the same failure domain as GitHub. Production-recoverable status requires two independently administered, encrypted, restore-tested off-site copies plus the other controls in the recovery requirements.
+GitHub Actions artifacts are explicitly treated as the same failure domain as GitHub. Production-recoverable status requires independently controlled recovery media or stores plus the other controls in the recovery requirements.
 
-## Observability
+## First-party security authority
 
-Datadog, Sentry, or another provider may receive narrow telemetry, but observability is never granted signing, recovery, repository-administration, owner-identity, payment, or secret-store authority.
+Security observability is owned by TrillionEngine. The trusted core does not depend on external security or observability SDKs, agents, collectors, remote policy services, or provider credentials.
 
-An observability outage must not disable sandboxing, recovery, filesystem isolation, or other security enforcement.
+Any future external telemetry export must remain outside the trusted authority boundary and must never be required for sandboxing, recovery, filesystem isolation, signing, or security-policy enforcement.

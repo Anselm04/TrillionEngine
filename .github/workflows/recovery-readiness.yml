@@ -27,14 +27,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
-      - name: Validate recovery contract
+      - name: Validate recovery contracts
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import json
           from pathlib import Path
-          c = json.loads(Path("recovery/recovery-contract.json").read_text())
+
+          def load(path):
+              return json.loads(Path(path).read_text())
+
+          c = load("recovery/recovery-contract.json")
           assert c["schema_version"] == 1
           assert c["engine"] == "TrillionEngine"
           ids = [item["id"] for item in c["classes"]]
@@ -50,16 +54,92 @@ jobs:
           }
           assert required.issubset(set(ids))
           assert all(item.get("required") is True for item in c["classes"])
+
+          requirements = load("recovery/security-recovery-requirements.json")
+          requirement_ids = {item["id"] for item in requirements["required_controls"]}
+          required_controls = {
+              "protected-main",
+              "dual-independent-offsite",
+              "immutable-retention",
+              "independent-recovery-alerting",
+              "database-point-in-time-recovery",
+              "machine-readable-secret-inventory",
+              "signing-trust-recovery",
+              "known-good-artifact-recovery",
+              "provider-configuration-recovery",
+              "measured-recovery-objectives",
+              "clean-room-total-loss-drill"
+          }
+          assert required_controls.issubset(requirement_ids)
+
+          secrets = load("recovery/secret-inventory.json")
+          raw = Path("recovery/secret-inventory.json").read_text().lower()
+          assert "private key" not in raw or "never" in raw
+          assert secrets["rule"].startswith("This file contains secret names")
+          assert len(secrets["credentials"]) >= 8
+
+          providers = load("recovery/provider-inventory.json")
+          assert any(p["id"] == "offsite-a" for p in providers["providers"])
+          assert any(p["id"] == "offsite-b" for p in providers["providers"])
+          assert any(p["id"] == "future-database" for p in providers["providers"])
+
+          data_policy = load("recovery/data-recovery-policy.json")
+          assert data_policy["database_requirements"]["point_in_time_recovery_or_equivalent"] is True
+          assert data_policy["object_storage_requirements"]["immutable_retention_for_critical_assets"] is True
+
+          signing = load("recovery/signing-trust-policy.json")
+          assert "console-platform-signing" in signing["authorities"]
+          assert any("no private key material" in x for x in signing["requirements"])
+
+          provider_contract = load("recovery/provider-configuration-contract.json")
+          assert "infrastructure-as-code" in provider_contract["preferred_configuration_sources"]
           PY
 
       - name: Verify recovery documents and workflows
         shell: bash
         run: |
           set -euo pipefail
-          test -s docs/RECOVERY_ARCHITECTURE.md
-          test -s docs/TOTAL_LOSS_RECOVERY.md
-          test -s .github/workflows/recovery-repository.yml
-          test -s .github/workflows/recovery-metadata.yml
+          required=(
+            docs/RECOVERY_ARCHITECTURE.md
+            docs/TOTAL_LOSS_RECOVERY.md
+            .github/workflows/recovery-repository.yml
+            .github/workflows/recovery-metadata.yml
+            .github/workflows/recovery-artifacts.yml
+            .github/workflows/recovery-watchdog.yml
+            .github/workflows/repository-governance.yml
+            .github/workflows/security-analysis.yml
+            recovery/recovery-contract.json
+            recovery/security-recovery-requirements.json
+            recovery/secret-inventory.json
+            recovery/provider-inventory.json
+            recovery/data-recovery-policy.json
+            recovery/signing-trust-policy.json
+            recovery/provider-configuration-contract.json
+          )
+          for file in "${required[@]}"; do
+            test -s "$file" || { echo "Missing recovery/security control: $file"; exit 1; }
+          done
+
+      - name: Verify workflow supply-chain pins
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          for path in Path(".github/workflows").glob("*.yml"):
+              text = path.read_text()
+              for match in re.finditer(r"uses:\s*([^\s#]+)", text):
+                  ref = match.group(1)
+                  if ref.startswith("./"):
+                      continue
+                  if "@" not in ref:
+                      raise SystemExit(f"{path}: action without ref: {ref}")
+                  version = ref.rsplit("@", 1)[1]
+                  if not re.fullmatch(r"[0-9a-f]{40}", version):
+                      raise SystemExit(f"{path}: action not pinned to commit SHA: {ref}")
+          PY
 
       - name: Verify engine remains recoverable
         shell: bash

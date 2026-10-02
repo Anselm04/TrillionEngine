@@ -9,7 +9,11 @@
     "secret_values_in_repository_forbidden": true,
     "dependency_origin_and_license_required": true,
     "recovery_path_required_before_production_dependence": true,
-    "proprietary_console_material_subject_to_platform_holder_rules": true
+    "proprietary_console_material_subject_to_platform_holder_rules": true,
+    "external_security_runtime_dependencies_forbidden": true,
+    "external_observability_runtime_dependencies_forbidden": true,
+    "external_security_agents_in_trusted_core_forbidden": true,
+    "remote_security_policy_authority_forbidden": true
   },
   "release_evidence": [
     "source_sha",

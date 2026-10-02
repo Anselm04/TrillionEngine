@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "engine": "TrillionEngine",
+  "policy": "first-party-source-only",
+  "principle": "Trusted TrillionEngine source and runtime implementation must be developed and controlled by TrillionEngine.",
+  "trusted_source_roots": [
+    "engine",
+    "apps",
+    "sdk",
+    "tools",
+    "editor"
+  ],
+  "rules": {
+    "vendored_external_source_forbidden": true,
+    "external_runtime_libraries_forbidden": true,
+    "external_security_libraries_forbidden": true,
+    "external_observability_libraries_forbidden": true,
+    "external_agents_forbidden": true,
+    "remote_security_control_planes_forbidden": true,
+    "package_fetch_during_configure_forbidden": true,
+    "package_fetch_during_build_forbidden": true,
+    "implicit_network_dependency_during_build_forbidden": true,
+    "external_code_generation_services_forbidden_in_trusted_build": true,
+    "owner_exception_required_for_any_future_external_code": true
+  },
+  "allowed_boundary_interfaces": [
+    "C++ standard library",
+    "documented operating-system APIs",
+    "documented hardware/driver APIs exposed by the host platform",
+    "compiler and linker toolchains",
+    "CMake as build orchestration",
+    "authorized platform-holder SDK interfaces when legally obtained and isolated behind TrillionEngine-owned adapters"
+  ],
+  "boundary_rule": "Allowed boundary interfaces may be called through TrillionEngine-owned code, but their implementation source must not be vendored into the trusted engine and they must not become security authority.",
+  "forbidden_repository_patterns": [
+    "FetchContent_Declare",
+    "FetchContent_MakeAvailable",
+    "ExternalProject_Add",
+    "CPMAddPackage",
+    "vcpkg.json",
+    "conanfile.txt",
+    "conanfile.py",
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml"
+  ],
+  "evidence_rule": "A clean scan proves absence of the enumerated dependency mechanisms and registered vendored/runtime dependencies; it does not prove absence of every possible supply-chain risk."
+}

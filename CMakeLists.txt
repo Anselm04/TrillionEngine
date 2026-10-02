@@ -114,9 +114,20 @@ if(TRILLION_BUILD_TESTS)
     trillion_enable_warnings(trillion_isolation_security_tests)
     add_test(NAME trillion_isolation_security_tests COMMAND trillion_isolation_security_tests)
 
+    add_executable(trillion_sandbox_filesystem_probe tests/sandbox_filesystem_probe.cpp)
+    trillion_enable_warnings(trillion_sandbox_filesystem_probe)
+
     add_executable(trillion_native_sandbox_backend_tests tests/native_sandbox_backend_tests.cpp)
     target_link_libraries(trillion_native_sandbox_backend_tests PRIVATE trillion_isolation_security)
     target_include_directories(trillion_native_sandbox_backend_tests PRIVATE tests)
+    target_compile_definitions(
+        trillion_native_sandbox_backend_tests
+        PRIVATE TRILLION_SANDBOX_PROBE_PATH="$<TARGET_FILE:trillion_sandbox_filesystem_probe>"
+    )
+    add_dependencies(
+        trillion_native_sandbox_backend_tests
+        trillion_sandbox_filesystem_probe
+    )
     trillion_enable_warnings(trillion_native_sandbox_backend_tests)
     add_test(NAME trillion_native_sandbox_backend_tests COMMAND trillion_native_sandbox_backend_tests)
 

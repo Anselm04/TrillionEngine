@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trillionai.example/schemas/third-party-adapter-manifest.schema.json",
+  "title": "TrillionEngine Third-Party Adapter Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "adapter_id",
+    "vendor_id",
+    "version",
+    "api_version",
+    "package_digest_sha256",
+    "revocation_id",
+    "execution_mode",
+    "requested_capabilities",
+    "evidence"
+  ],
+  "properties": {
+    "adapter_id": {"type": "string", "minLength": 3},
+    "vendor_id": {"type": "string", "minLength": 2},
+    "version": {"type": "string", "minLength": 1},
+    "api_version": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["major", "minor"],
+      "properties": {
+        "major": {"type": "integer", "minimum": 1},
+        "minor": {"type": "integer", "minimum": 0}
+      }
+    },
+    "package_digest_sha256": {
+      "type": "string",
+      "pattern": "^[A-Fa-f0-9]{64}$"
+    },
+    "revocation_id": {"type": "string", "minLength": 1},
+    "execution_mode": {
+      "enum": ["out-of-process-sandbox", "in-process-native"]
+    },
+    "requested_capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string"}
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "signature_verified",
+        "provenance_verified",
+        "sbom_present",
+        "vulnerability_scan_passed",
+        "license_approved"
+      ],
+      "properties": {
+        "signature_verified": {"type": "boolean"},
+        "provenance_verified": {"type": "boolean"},
+        "sbom_present": {"type": "boolean"},
+        "vulnerability_scan_passed": {"type": "boolean"},
+        "license_approved": {"type": "boolean"}
+      }
+    }
+  }
+}

@@ -102,6 +102,10 @@ void Engine::runFrames(
         throw std::logic_error(
             "Engine must be running before running frames");
     }
+    if (frameInProgress_) {
+        throw std::logic_error(
+            "Nested frame execution is not allowed");
+    }
     if (!update) {
         throw std::invalid_argument(
             "Update callback cannot be empty");

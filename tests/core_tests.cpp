@@ -394,6 +394,46 @@ int main() {
     }
 
     {
+        Engine zeroFrameEngine;
+        zeroFrameEngine.start();
+
+        bool callbackCalled = false;
+        zeroFrameEngine.runFrames(
+            0,
+            [&](double) {
+                callbackCalled = true;
+            });
+
+        TRILLION_TEST_CHECK(!callbackCalled);
+        TRILLION_TEST_CHECK(zeroFrameEngine.running());
+        TRILLION_TEST_CHECK(zeroFrameEngine.frameNumber() == 0);
+        zeroFrameEngine.stop();
+    }
+
+    {
+        Engine nestedFrameEngine;
+        nestedFrameEngine.start();
+
+        bool nestedRejected = false;
+        nestedFrameEngine.runFrames(
+            1,
+            [&](double) {
+                try {
+                    nestedFrameEngine.runFrames(
+                        1,
+                        [](double) {});
+                } catch (const std::logic_error&) {
+                    nestedRejected = true;
+                }
+            });
+
+        TRILLION_TEST_CHECK(nestedRejected);
+        TRILLION_TEST_CHECK(nestedFrameEngine.running());
+        TRILLION_TEST_CHECK(nestedFrameEngine.frameNumber() == 1);
+        nestedFrameEngine.stop();
+    }
+
+    {
         Engine callbackEngine;
         callbackEngine.start();
 

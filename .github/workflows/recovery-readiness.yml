@@ -2,14 +2,6 @@ name: TrillionEngine Recovery Readiness
 
 on:
   pull_request:
-    paths:
-      - '.github/workflows/**'
-      - 'recovery/**'
-      - 'docs/RECOVERY_ARCHITECTURE.md'
-      - 'docs/TOTAL_LOSS_RECOVERY.md'
-      - 'CMakeLists.txt'
-      - 'engine/**'
-      - 'tests/**'
   push:
     branches: [main]
   workflow_dispatch:

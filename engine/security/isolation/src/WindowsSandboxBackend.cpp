@@ -4,12 +4,17 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <aclapi.h>
+#include <userenv.h>
 
+#include <algorithm>
+#include <cctype>
+#include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <mutex>
 #include <string>
 #include <unordered_map>
-#include <utility>
 #include <vector>
 
 namespace trillion::security {
@@ -41,10 +46,165 @@ std::wstring widen(const std::string& text) {
     return result;
 }
 
+std::wstring profileNameFor(const std::string& workloadId) {
+    std::string clean;
+    clean.reserve(workloadId.size());
+    for (const unsigned char ch : workloadId) {
+        if (std::isalnum(ch) != 0 || ch == '.' || ch == '-' || ch == '_') {
+            clean.push_back(static_cast<char>(ch));
+        } else {
+            clean.push_back('_');
+        }
+    }
+
+    constexpr std::size_t kMaxSuffix = 45;
+    if (clean.size() > kMaxSuffix) {
+        clean.resize(kMaxSuffix);
+    }
+
+    return widen("Trillion." + clean);
+}
+
+bool createOrDeriveProfile(const std::wstring& profileName, PSID* sid) {
+    *sid = nullptr;
+
+    HRESULT result = CreateAppContainerProfile(
+        profileName.c_str(),
+        L"Trillion Sandbox",
+        L"TrillionEngine isolated workload",
+        nullptr,
+        0,
+        sid);
+
+    if (result == HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS)) {
+        result = DeriveAppContainerSidFromAppContainerName(
+            profileName.c_str(),
+            sid);
+    }
+
+    return SUCCEEDED(result) && *sid != nullptr;
+}
+
+struct DirectoryGrant {
+    std::wstring path;
+    PSECURITY_DESCRIPTOR originalDescriptor{nullptr};
+    PACL originalDacl{nullptr};
+};
+
+bool grantSandboxDirectory(
+    const std::wstring& path,
+    PSID appContainerSid,
+    DirectoryGrant& grant) {
+    PSECURITY_DESCRIPTOR descriptor = nullptr;
+    PACL oldDacl = nullptr;
+
+    const DWORD readResult = GetNamedSecurityInfoW(
+        const_cast<LPWSTR>(path.c_str()),
+        SE_FILE_OBJECT,
+        DACL_SECURITY_INFORMATION,
+        nullptr,
+        nullptr,
+        &oldDacl,
+        nullptr,
+        &descriptor);
+
+    if (readResult != ERROR_SUCCESS) {
+        return false;
+    }
+
+    EXPLICIT_ACCESSW access{};
+    access.grfAccessPermissions =
+        FILE_GENERIC_READ |
+        FILE_GENERIC_WRITE |
+        FILE_GENERIC_EXECUTE |
+        DELETE;
+    access.grfAccessMode = GRANT_ACCESS;
+    access.grfInheritance = SUB_CONTAINERS_AND_OBJECTS_INHERIT;
+    access.Trustee.TrusteeForm = TRUSTEE_IS_SID;
+    access.Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
+    access.Trustee.ptstrName =
+        static_cast<LPWSTR>(appContainerSid);
+
+    PACL newDacl = nullptr;
+    const DWORD aclResult = SetEntriesInAclW(
+        1,
+        &access,
+        oldDacl,
+        &newDacl);
+
+    if (aclResult != ERROR_SUCCESS) {
+        LocalFree(descriptor);
+        return false;
+    }
+
+    const DWORD writeResult = SetNamedSecurityInfoW(
+        const_cast<LPWSTR>(path.c_str()),
+        SE_FILE_OBJECT,
+        DACL_SECURITY_INFORMATION,
+        nullptr,
+        nullptr,
+        newDacl,
+        nullptr);
+
+    LocalFree(newDacl);
+
+    if (writeResult != ERROR_SUCCESS) {
+        LocalFree(descriptor);
+        return false;
+    }
+
+    grant.path = path;
+    grant.originalDescriptor = descriptor;
+    grant.originalDacl = oldDacl;
+    return true;
+}
+
+void restoreSandboxDirectory(DirectoryGrant& grant) {
+    if (grant.originalDescriptor == nullptr || grant.path.empty()) {
+        return;
+    }
+
+    (void)SetNamedSecurityInfoW(
+        grant.path.data(),
+        SE_FILE_OBJECT,
+        DACL_SECURITY_INFORMATION,
+        nullptr,
+        nullptr,
+        grant.originalDacl,
+        nullptr);
+
+    LocalFree(grant.originalDescriptor);
+    grant.originalDescriptor = nullptr;
+    grant.originalDacl = nullptr;
+}
+
 struct ProcessRecord {
     HANDLE process{nullptr};
     HANDLE job{nullptr};
+    std::wstring profileName;
+    DirectoryGrant directoryGrant;
 };
+
+void cleanupRecord(ProcessRecord& record) {
+    if (record.job != nullptr) {
+        TerminateJobObject(record.job, 1);
+    }
+    if (record.process != nullptr) {
+        WaitForSingleObject(record.process, 5000);
+        CloseHandle(record.process);
+        record.process = nullptr;
+    }
+    if (record.job != nullptr) {
+        CloseHandle(record.job);
+        record.job = nullptr;
+    }
+
+    restoreSandboxDirectory(record.directoryGrant);
+
+    if (!record.profileName.empty()) {
+        (void)DeleteAppContainerProfile(record.profileName.c_str());
+    }
+}
 
 class WindowsSandboxBackend final : public SandboxBackend {
 public:
@@ -52,15 +212,7 @@ public:
         std::lock_guard<std::mutex> lock(mutex_);
         for (auto& [id, record] : processes_) {
             (void)id;
-            if (record.job != nullptr) {
-                TerminateJobObject(record.job, 1);
-            }
-            if (record.process != nullptr) {
-                CloseHandle(record.process);
-            }
-            if (record.job != nullptr) {
-                CloseHandle(record.job);
-            }
+            cleanupRecord(record);
         }
     }
 
@@ -72,6 +224,7 @@ public:
         return IsolationCapabilities{{
             IsolationControl::ProcessBoundary,
             IsolationControl::MemoryIsolation,
+            IsolationControl::FilesystemDenyByDefault,
             IsolationControl::EnvironmentScrubbed,
             IsolationControl::SecretInheritanceBlocked,
             IsolationControl::ChildProcessRestricted,
@@ -83,7 +236,10 @@ public:
     }
 
     [[nodiscard]] bool launch(const WorkloadSpec& workload) override {
-        if (workload.workloadId.empty() || workload.executable.empty()) {
+        if (workload.workloadId.empty() ||
+            workload.executable.empty() ||
+            workload.sandboxRoot.empty() ||
+            !workload.readOnlyPaths.empty()) {
             return false;
         }
 
@@ -94,13 +250,40 @@ public:
             }
         }
 
+        std::error_code fsError;
+        const auto rootPath =
+            std::filesystem::absolute(workload.sandboxRoot, fsError)
+                .lexically_normal();
+        if (fsError) {
+            return false;
+        }
+        std::filesystem::create_directories(rootPath, fsError);
+        if (fsError || !std::filesystem::is_directory(rootPath, fsError)) {
+            return false;
+        }
+
         const std::wstring executable = widen(workload.executable);
-        if (executable.empty()) {
+        const std::wstring root = rootPath.wstring();
+        const std::wstring profileName = profileNameFor(workload.workloadId);
+        if (executable.empty() || root.empty() || profileName.empty()) {
+            return false;
+        }
+
+        PSID appContainerSid = nullptr;
+        if (!createOrDeriveProfile(profileName, &appContainerSid)) {
+            return false;
+        }
+
+        DirectoryGrant grant;
+        if (!grantSandboxDirectory(root, appContainerSid, grant)) {
+            FreeSid(appContainerSid);
             return false;
         }
 
         HANDLE job = CreateJobObjectW(nullptr, nullptr);
         if (job == nullptr) {
+            restoreSandboxDirectory(grant);
+            FreeSid(appContainerSid);
             return false;
         }
 
@@ -123,39 +306,89 @@ public:
                 &limits,
                 sizeof(limits))) {
             CloseHandle(job);
+            restoreSandboxDirectory(grant);
+            FreeSid(appContainerSid);
             return false;
         }
 
-        STARTUPINFOW startup{};
-        startup.cb = sizeof(startup);
+        SIZE_T attributeBytes = 0;
+        (void)InitializeProcThreadAttributeList(
+            nullptr, 1, 0, &attributeBytes);
+        if (attributeBytes == 0) {
+            CloseHandle(job);
+            restoreSandboxDirectory(grant);
+            FreeSid(appContainerSid);
+            return false;
+        }
+
+        std::vector<std::byte> attributeStorage(attributeBytes);
+        auto* attributeList =
+            reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(
+                attributeStorage.data());
+
+        if (!InitializeProcThreadAttributeList(
+                attributeList, 1, 0, &attributeBytes)) {
+            CloseHandle(job);
+            restoreSandboxDirectory(grant);
+            FreeSid(appContainerSid);
+            return false;
+        }
+
+        SECURITY_CAPABILITIES securityCapabilities{};
+        securityCapabilities.AppContainerSid = appContainerSid;
+        securityCapabilities.Capabilities = nullptr;
+        securityCapabilities.CapabilityCount = 0;
+        securityCapabilities.Reserved = 0;
+
+        if (!UpdateProcThreadAttribute(
+                attributeList,
+                0,
+                PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,
+                &securityCapabilities,
+                sizeof(securityCapabilities),
+                nullptr,
+                nullptr)) {
+            DeleteProcThreadAttributeList(attributeList);
+            CloseHandle(job);
+            restoreSandboxDirectory(grant);
+            FreeSid(appContainerSid);
+            return false;
+        }
+
+        STARTUPINFOEXW startup{};
+        startup.StartupInfo.cb = sizeof(startup);
+        startup.lpAttributeList = attributeList;
         PROCESS_INFORMATION processInfo{};
 
-        std::vector<wchar_t> environment{
-            L'P', L'A', L'T', L'H', L'=',
-            L'C', L':', L'\\', L'W', L'i', L'n', L'd', L'o', L'w', L's',
-            L'\\', L'S', L'y', L's', L't', L'e', L'm', L'3', L'2', L'\0',
-            L'T', L'R', L'I', L'L', L'L', L'I', L'O', L'N', L'_',
-            L'S', L'A', L'N', L'D', L'B', L'O', L'X', L'=', L'1', L'\0',
-            L'\0'
-        };
+        std::wstring environment =
+            L"PATH=C:\\Windows\\System32\0"
+            L"TRILLION_SANDBOX=1\0"
+            L"TRILLION_SANDBOX_ROOT=" + root + L"\0\0";
 
         const DWORD creationFlags =
             CREATE_SUSPENDED |
             CREATE_UNICODE_ENVIRONMENT |
-            CREATE_NO_WINDOW;
+            CREATE_NO_WINDOW |
+            EXTENDED_STARTUPINFO_PRESENT;
 
-        if (!CreateProcessW(
-                executable.c_str(),
-                nullptr,
-                nullptr,
-                nullptr,
-                FALSE,
-                creationFlags,
-                environment.data(),
-                nullptr,
-                &startup,
-                &processInfo)) {
+        const BOOL created = CreateProcessW(
+            executable.c_str(),
+            nullptr,
+            nullptr,
+            nullptr,
+            FALSE,
+            creationFlags,
+            environment.data(),
+            root.c_str(),
+            &startup.StartupInfo,
+            &processInfo);
+
+        DeleteProcThreadAttributeList(attributeList);
+        FreeSid(appContainerSid);
+
+        if (!created) {
             CloseHandle(job);
+            restoreSandboxDirectory(grant);
             return false;
         }
 
@@ -164,6 +397,7 @@ public:
             CloseHandle(processInfo.hThread);
             CloseHandle(processInfo.hProcess);
             CloseHandle(job);
+            restoreSandboxDirectory(grant);
             return false;
         }
 
@@ -172,6 +406,7 @@ public:
             CloseHandle(processInfo.hThread);
             CloseHandle(processInfo.hProcess);
             CloseHandle(job);
+            restoreSandboxDirectory(grant);
             return false;
         }
 
@@ -181,7 +416,12 @@ public:
             std::lock_guard<std::mutex> lock(mutex_);
             processes_.emplace(
                 workload.workloadId,
-                ProcessRecord{processInfo.hProcess, job});
+                ProcessRecord{
+                    processInfo.hProcess,
+                    job,
+                    profileName,
+                    std::move(grant)
+                });
         }
         return true;
     }
@@ -194,20 +434,11 @@ public:
             if (found == processes_.end()) {
                 return;
             }
-            record = found->second;
+            record = std::move(found->second);
             processes_.erase(found);
         }
 
-        if (record.job != nullptr) {
-            TerminateJobObject(record.job, 1);
-        }
-        if (record.process != nullptr) {
-            WaitForSingleObject(record.process, 5000);
-            CloseHandle(record.process);
-        }
-        if (record.job != nullptr) {
-            CloseHandle(record.job);
-        }
+        cleanupRecord(record);
     }
 
 private:

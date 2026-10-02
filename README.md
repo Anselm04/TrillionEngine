@@ -1,6 +1,6 @@
 # TrillionEngine
 
-**TrillionEngine is gaming engine software.**
+**TrillionEngine is a C++ compatible gaming engine software built to create and power games across all devices and platforms.**
 
 ## Platforms
 
@@ -12,17 +12,19 @@ Xbox, PlayStation and Nintendo support uses official platform SDKs and is subjec
 
 ## TrillionEngine Developer Program
 
-The **TrillionEngine Developer Program** allows approved developers and studios to use TrillionEngine to build and power their own games.
+The **TrillionEngine Developer Program** gives approved developers and studios access to the TrillionEngine tools, SDK capabilities and platform support needed to build and power their own games.
 
-Approved developers may receive access to the TrillionEngine SDK, development tools, documentation and approved platform capabilities required for their project.
+Developers apply for access and are assessed against the requirements of the program and the needs of their project. Approval may depend on factors such as the type of game being developed, intended platforms, required engine capabilities, commercial use, technical requirements and compliance with TrillionEngine licensing, security and usage conditions.
 
-Access is controlled and limited to the tools and capabilities approved for the developer and project. Private TrillionEngine source code, internal systems, security controls and proprietary technology remain protected.
+Approved developers may receive access to the TrillionEngine SDK, development tools, documentation and approved platform capabilities for their project. Access is controlled and limited to the level required for the approved use.
+
+Private TrillionEngine source code, internal systems, security controls, administrative systems and proprietary technology remain protected and are not included as part of standard Developer Program access.
 
 **Eligibility criteria apply for Developer Program access.**
 
-**Fees and licensing charges apply for commercial use of TrillionEngine.** Pricing, access levels and usage terms may vary depending on the project, platforms, features and commercial requirements.
+**Fees and licensing charges apply for commercial use of TrillionEngine.** Pricing, access levels, platform support and usage terms may vary depending on the project, required capabilities, platforms, scale and commercial requirements.
 
-Developer Program approval does not grant unrestricted access to TrillionEngine source code, internal systems or administrative controls.
+Approval to the Developer Program does not transfer ownership of TrillionEngine technology or grant unrestricted access to TrillionEngine source code or internal systems.
 
 ## Intellectual Property
 

@@ -39,13 +39,17 @@ jobs:
           "$RUNNER_TEMP/sel4-venv/bin/pip" install --disable-pip-version-check sel4-deps
           echo "$RUNNER_TEMP/sel4-venv/bin" >> "$GITHUB_PATH"
 
-      - name: Build pinned seL4 with Trillion root task
+      - name: Build pinned seL4 with Trillion security tasks
         run: ./microkernel/sel4/build.sh
 
-      - name: Boot real seL4 and verify Trillion root task
+      - name: Boot seL4 and prove Trillion isolation
         run: |
           set -o pipefail
           cd build/trillion-sel4/workspace/build
           timeout 30s ./simulate 2>&1 | tee trillion-sel4-serial.log || test $? -eq 124
           grep -F 'TRILLION_SEL4_ROOT_TASK_BOOT_OK' trillion-sel4-serial.log
           grep -F 'TRILLION_SEL4_KERNEL_BOUNDARY_ACTIVE' trillion-sel4-serial.log
+          grep -F 'TRILLION_SEL4_CAPABILITY_DELEGATION_OK' trillion-sel4-serial.log
+          grep -F 'TRILLION_SEL4_MEMORY_ISOLATION_OK' trillion-sel4-serial.log
+          grep -F 'TRILLION_SEL4_SECURITY_FOUNDATION_SLICE_OK' trillion-sel4-serial.log
+          ! grep -F 'TRILLION_SEL4_FAIL_' trillion-sel4-serial.log

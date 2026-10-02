@@ -71,6 +71,9 @@ jobs:
           supply = json.loads(Path("security/supply-chain-policy.json").read_text())
           recovery = json.loads(Path("recovery/recovery-contract.json").read_text())
           third_party = json.loads(Path("security/third-party-security-policy.json").read_text())
+          sandbox = json.loads(Path("security/third-party-sandbox-profile.json").read_text())
+          partner_requirements = json.loads(Path("third_party/partner/certification-requirements.json").read_text())
+          partner_registry = json.loads(Path("third_party/partner/registry.json").read_text())
 
           assert dependency["schema_version"] == 1
           assert dependency["runtime_dependencies"] == []
@@ -82,6 +85,12 @@ jobs:
           assert "signing-authority" in third_party["never_directly_grant"]
           assert "recovery-control" in third_party["never_directly_grant"]
           assert "payment-credentials" in third_party["never_directly_grant"]
+          assert sandbox["execution"]["default"] == "out-of-process"
+          assert sandbox["execution"]["inherit_secrets"] is False
+          assert sandbox["network"]["default"] == "deny"
+          assert sandbox["failure"]["adapter_crash_must_not_crash_engine"] is True
+          assert partner_requirements["certification_grants_privileged_engine_access"] is False
+          assert partner_registry["partners"] == []
           PY
 
       - name: Verify repository security files
@@ -101,6 +110,10 @@ jobs:
           test -s schemas/third-party-adapter-manifest.schema.json
           test -s schemas/third-party-revocation-list.schema.json
           test -s schemas/certified-partner-record.schema.json
+          test -s schemas/third-party-capability-policy.schema.json
+          test -s security/third-party-sandbox-profile.json
+          test -s third_party/partner/certification-requirements.json
+          test -s third_party/partner/registry.json
 
       - name: Enforce third-party one-way boundary
         shell: bash
@@ -150,7 +163,11 @@ jobs:
               "schemas/third-party-adapter-manifest.schema.json",
               "schemas/third-party-revocation-list.schema.json",
               "schemas/certified-partner-record.schema.json",
+              "schemas/third-party-capability-policy.schema.json",
               "security/third-party-security-policy.json",
+              "security/third-party-sandbox-profile.json",
+              "third_party/partner/certification-requirements.json",
+              "third_party/partner/registry.json",
           ]:
               json.loads(Path(path).read_text())
 

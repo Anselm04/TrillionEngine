@@ -10,6 +10,7 @@
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <mutex>
 #include <string>
@@ -287,7 +288,7 @@ public:
         }
 
         std::vector<PathGrant> grants;
-        grants.reserve(2 + workload.readOnlyPaths.size());
+        grants.reserve(3 + workload.readOnlyPaths.size());
 
         PathGrant rootGrant;
         if (!grantPath(
@@ -319,6 +320,20 @@ public:
         }
         grants.push_back(std::move(runtimeGrant));
 
+        PathGrant executableGrant;
+        if (!grantPath(
+                executable,
+                appContainerSid,
+                FILE_GENERIC_READ | FILE_GENERIC_EXECUTE,
+                NO_INHERITANCE,
+                executableGrant)) {
+            restoreAll(grants);
+            (void)DeleteAppContainerProfile(profileName.c_str());
+            FreeSid(appContainerSid);
+            return false;
+        }
+        grants.push_back(std::move(executableGrant));
+
         for (const auto& readOnlyPath : workload.readOnlyPaths) {
             const auto path =
                 std::filesystem::absolute(readOnlyPath, error)
@@ -330,9 +345,11 @@ public:
                 return false;
             }
 
-            const bool isDirectory = std::filesystem::is_directory(path, error);
-            if (error) {
+            const bool isRegularFile =
+                std::filesystem::is_regular_file(path, error);
+            if (error || !isRegularFile) {
                 restoreAll(grants);
+                (void)DeleteAppContainerProfile(profileName.c_str());
                 FreeSid(appContainerSid);
                 return false;
             }
@@ -342,9 +359,7 @@ public:
                     path.wstring(),
                     appContainerSid,
                     FILE_GENERIC_READ | FILE_GENERIC_EXECUTE,
-                    isDirectory
-                        ? SUB_CONTAINERS_AND_OBJECTS_INHERIT
-                        : NO_INHERITANCE,
+                    NO_INHERITANCE,
                     grant)) {
                 restoreAll(grants);
                 FreeSid(appContainerSid);
@@ -479,8 +494,14 @@ public:
         FreeSid(appContainerSid);
 
         if (!created) {
+            const DWORD errorCode = GetLastError();
             CloseHandle(job);
             restoreAll(grants);
+            (void)DeleteAppContainerProfile(profileName.c_str());
+            std::fprintf(
+                stderr,
+                "Trillion Windows sandbox CreateProcessW failed: %lu\n",
+                static_cast<unsigned long>(errorCode));
             return false;
         }
 

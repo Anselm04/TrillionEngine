@@ -4,14 +4,16 @@
   "principle": "Observability receives narrowly scoped evidence; it never becomes a control-plane authority.",
   "providers": {
     "datadog": {
-      "integration_mode": "optional-adapter",
+      "integration_mode": "reserved-optional-adapter",
       "authority": "telemetry-only",
-      "runtime_dependency_required": false
+      "runtime_dependency_required": false,
+      "implementation_state": "not-implemented"
     },
     "sentry": {
-      "integration_mode": "optional-adapter",
+      "integration_mode": "reserved-optional-adapter",
       "authority": "telemetry-only",
-      "runtime_dependency_required": false
+      "runtime_dependency_required": false,
+      "implementation_state": "not-implemented"
     }
   },
   "invariants": {

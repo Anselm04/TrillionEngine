@@ -6,9 +6,14 @@
 #include <memory>
 #include <stdexcept>
 #include <string_view>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace {
+
+static_assert(std::is_const_v<std::remove_reference_t<
+    decltype(std::declval<const trillion::core::Engine&>().modules())>>);
 
 struct Probe final : trillion::core::Module {
     bool started{false};

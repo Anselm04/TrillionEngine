@@ -184,7 +184,7 @@ double Engine::fixedDeltaSeconds() const noexcept {
     return fixedDeltaSeconds_;
 }
 
-ModuleRegistry& Engine::modules() noexcept {
+const ModuleRegistry& Engine::modules() const noexcept {
     return modules_;
 }
 

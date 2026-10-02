@@ -60,7 +60,7 @@ public:
     [[nodiscard]] std::exception_ptr lastException() const noexcept;
     [[nodiscard]] std::uint64_t frameNumber() const noexcept;
     [[nodiscard]] double fixedDeltaSeconds() const noexcept;
-    [[nodiscard]] ModuleRegistry& modules() noexcept;
+    [[nodiscard]] const ModuleRegistry& modules() const noexcept;
 
 private:
     void performStop() noexcept;

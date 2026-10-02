@@ -90,7 +90,7 @@ ModuleRegistry::lastShutdownFailureModuleName() const noexcept {
         : std::string_view{};
 }
 
-Module* ModuleRegistry::find(std::string_view name) noexcept {
+const Module* ModuleRegistry::find(std::string_view name) const noexcept {
     const auto it = index_.find(std::string{name});
     return it == index_.end() ? nullptr : it->second;
 }

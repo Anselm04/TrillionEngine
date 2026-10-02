@@ -25,7 +25,7 @@ public:
     [[nodiscard]] std::string_view
     lastShutdownFailureModuleName() const noexcept;
 
-    [[nodiscard]] Module* find(std::string_view name) noexcept;
+    [[nodiscard]] const Module* find(std::string_view name) const noexcept;
     [[nodiscard]] std::size_t size() const noexcept;
 
 private:

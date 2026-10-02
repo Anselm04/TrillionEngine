@@ -1,6 +1,10 @@
 #include "trillion/security/NativeSandboxBackend.hpp"
 
-#if defined(__APPLE__) && defined(__MACH__)
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+
+#if defined(__APPLE__) && defined(__MACH__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX
 
 #include <sandbox.h>
 #include <sys/resource.h>

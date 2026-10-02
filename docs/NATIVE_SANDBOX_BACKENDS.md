@@ -98,3 +98,10 @@ The probe must:
 3. write a proof file inside the root only after the outside read is denied.
 
 A backend is not considered filesystem-isolated when this behavioral test fails.
+
+
+## macOS memory-quota truthfulness
+
+macOS does not provide the same usable `RLIMIT_AS` hard address-space quota available on Linux. The macOS backend therefore does not advertise `MemoryQuota` merely because a symbolic resource constant exists.
+
+CPU limiting remains native. A future supervisor-backed macOS memory limiter must be behaviorally verified before `MemoryQuota` can be advertised. Until then, a policy that requires a hard memory quota fails closed on macOS.

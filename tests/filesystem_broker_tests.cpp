@@ -65,6 +65,7 @@ int main() {
             FilesystemAccess::Create);
     TRILLION_TEST_CHECK(createDecision.allowed);
     TRILLION_TEST_CHECK(!createDecision.resolvedPath.empty());
+    TRILLION_TEST_CHECK(broker.revalidate(createDecision));
 
     TRILLION_TEST_CHECK(
         broker.authorize(
@@ -82,6 +83,7 @@ int main() {
             FilesystemAccess::Read);
     TRILLION_TEST_CHECK(!outsideDecision.allowed);
     TRILLION_TEST_CHECK(outsideDecision.resolvedPath.empty());
+    TRILLION_TEST_CHECK(!broker.revalidate(outsideDecision));
 
     TRILLION_TEST_CHECK(
         broker.authorize(
@@ -121,6 +123,7 @@ int main() {
         broker.authorize({}, FilesystemAccess::Read);
     TRILLION_TEST_CHECK(!emptyDecision.allowed);
     TRILLION_TEST_CHECK(emptyDecision.resolvedPath.empty());
+    TRILLION_TEST_CHECK(!broker.revalidate(emptyDecision));
 
     const auto escapeLink = allowed / "escape-link";
     fs::create_directory_symlink(outside, escapeLink, error);
@@ -133,6 +136,30 @@ int main() {
             !broker.authorize(
                 escapeLink / "created.dat",
                 FilesystemAccess::Create).allowed);
+    }
+    error.clear();
+
+    const auto raceDirectory = allowed / "race";
+    const auto raceFile = raceDirectory / "payload.dat";
+    fs::create_directories(raceDirectory, error);
+    TRILLION_TEST_CHECK(!error);
+    {
+        std::ofstream file(raceFile);
+        file << "approved";
+    }
+
+    const auto raceDecision =
+        broker.authorize(raceFile, FilesystemAccess::Read);
+    TRILLION_TEST_CHECK(raceDecision.allowed);
+    TRILLION_TEST_CHECK(broker.revalidate(raceDecision));
+
+    fs::remove(raceFile, error);
+    TRILLION_TEST_CHECK(!error);
+    fs::remove(raceDirectory, error);
+    TRILLION_TEST_CHECK(!error);
+    fs::create_directory_symlink(outside, raceDirectory, error);
+    if (!error) {
+        TRILLION_TEST_CHECK(!broker.revalidate(raceDecision));
     }
     error.clear();
 

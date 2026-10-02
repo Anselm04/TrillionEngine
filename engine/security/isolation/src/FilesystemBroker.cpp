@@ -113,7 +113,8 @@ FilesystemDecision FilesystemBroker::authorize(
         return FilesystemDecision{
             false,
             {},
-            "filesystem path could not be resolved safely"
+            "filesystem path could not be resolved safely",
+            access
         };
     }
 
@@ -137,14 +138,16 @@ FilesystemDecision FilesystemBroker::authorize(
             return FilesystemDecision{
                 false,
                 {},
-                "requested filesystem operation is not granted"
+                "requested filesystem operation is not granted",
+                access
             };
         }
 
         return FilesystemDecision{
             true,
             resolved,
-            "explicit filesystem grant"
+            "explicit filesystem grant",
+            access
         };
     }
 
@@ -152,15 +155,32 @@ FilesystemDecision FilesystemBroker::authorize(
         return FilesystemDecision{
             false,
             {},
-            "deny-by-default filesystem policy"
+            "deny-by-default filesystem policy",
+            access
         };
     }
 
     return FilesystemDecision{
         true,
         resolved,
-        "policy default allows access"
+        "policy default allows access",
+        access
     };
+}
+
+bool FilesystemBroker::revalidate(
+    const FilesystemDecision& decision) const {
+    if (!decision.allowed || decision.resolvedPath.empty()) {
+        return false;
+    }
+
+    const auto current =
+        authorize(decision.resolvedPath, decision.access);
+    if (!current.allowed || current.resolvedPath.empty()) {
+        return false;
+    }
+
+    return current.resolvedPath == decision.resolvedPath;
 }
 
 } // namespace trillion::security

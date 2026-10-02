@@ -30,6 +30,7 @@ struct FilesystemDecision {
     bool allowed{false};
     std::filesystem::path resolvedPath;
     std::string reason;
+    FilesystemAccess access{FilesystemAccess::Read};
 };
 
 class FilesystemBroker final {
@@ -41,6 +42,9 @@ public:
     [[nodiscard]] FilesystemDecision authorize(
         const std::filesystem::path& requestedPath,
         FilesystemAccess access) const;
+
+    [[nodiscard]] bool revalidate(
+        const FilesystemDecision& decision) const;
 
 private:
     FilesystemPolicy policy_;

@@ -232,3 +232,21 @@ Architecture
 ```
 
 Unknown future technologies must integrate through versioned interfaces, capability discovery, adapters, plugins or replaceable backends rather than forcing architectural rewrites.
+
+
+## Third-party ecosystem and Certified Partner boundary
+
+TrillionEngine owns the public interfaces used by third-party integrations. Third-party implementations remain replaceable adapters behind versioned engine-owned contracts rather than becoming trusted engine internals.
+
+Permanent rules:
+
+- untrusted/community/partner executable code defaults to out-of-process sandbox execution;
+- third-party integrations receive only explicitly granted brokered capabilities;
+- third-party code is not directly granted secret-store access, signing authority, recovery control, payment credentials, owner identity, repository administration, raw host-process memory or arbitrary host execution;
+- executable packages require identity, digest, signature/provenance evidence, SBOM evidence, vulnerability-scan evidence, API compatibility and license/commercial approval before activation;
+- integrations can be quarantined or revoked by adapter identity, package digest or revocation identity without redesigning the engine;
+- critical security incidents may trigger immediate quarantine, while non-security contractual/provider transitions should use controlled migration where safe;
+- TrillionAi may operate a future **TrillionEngine Certified Partner Program** for versioned, scoped, security-verified commercial and technology integrations;
+- certification never overrides the engine security boundary or grants privileged core access.
+
+See [docs/THIRD_PARTY_SECURITY_MODEL.md](docs/THIRD_PARTY_SECURITY_MODEL.md) and [docs/CERTIFIED_PARTNER_PROGRAM.md](docs/CERTIFIED_PARTNER_PROGRAM.md).

@@ -57,6 +57,18 @@ trillion_enable_warnings(trillion_domains)
 
 add_subdirectory(engine/domains/01_core_runtime)
 
+add_library(trillion_isolation_security STATIC
+    engine/security/isolation/src/Isolation.cpp
+    engine/security/isolation/src/WorkloadSupervisor.cpp
+)
+target_include_directories(trillion_isolation_security
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/engine/security/isolation/include>
+        $<INSTALL_INTERFACE:include>
+)
+target_compile_features(trillion_isolation_security PUBLIC cxx_std_20)
+trillion_enable_warnings(trillion_isolation_security)
+
 add_library(trillion_third_party_boundary STATIC
     engine/integrations/third_party/src/Gatekeeper.cpp
 )
@@ -87,6 +99,12 @@ if(TRILLION_BUILD_TESTS)
     target_link_libraries(trillion_domain_registry_tests PRIVATE trillion_domains)
     trillion_enable_warnings(trillion_domain_registry_tests)
     add_test(NAME trillion_domain_registry_tests COMMAND trillion_domain_registry_tests)
+
+    add_executable(trillion_isolation_security_tests tests/isolation_security_tests.cpp)
+    target_link_libraries(trillion_isolation_security_tests PRIVATE trillion_isolation_security)
+    target_include_directories(trillion_isolation_security_tests PRIVATE tests)
+    trillion_enable_warnings(trillion_isolation_security_tests)
+    add_test(NAME trillion_isolation_security_tests COMMAND trillion_isolation_security_tests)
 
     add_executable(trillion_third_party_boundary_tests tests/third_party_boundary_tests.cpp)
     target_link_libraries(trillion_third_party_boundary_tests PRIVATE trillion_third_party_boundary)

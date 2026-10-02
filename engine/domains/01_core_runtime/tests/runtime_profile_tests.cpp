@@ -1,6 +1,6 @@
 #include "trillion/core/foundation/RuntimeProfile.hpp"
+#include "../../../../tests/TestSupport.hpp"
 
-#include <cassert>
 #include <cstdint>
 
 namespace {
@@ -52,7 +52,7 @@ void testMobileProfile() {
         }
     };
 
-    assert(profile.validate());
+    TRILLION_TEST_CHECK(profile.validate());
 }
 
 void testBrowserProfile() {
@@ -74,10 +74,10 @@ void testBrowserProfile() {
         }
     };
 
-    assert(profile.validate());
+    TRILLION_TEST_CHECK(profile.validate());
 
     profile.traits.supportsChildProcesses = true;
-    assert(!profile.validate());
+    TRILLION_TEST_CHECK(!profile.validate());
 }
 
 void testHeadlessServerProfile() {
@@ -108,20 +108,20 @@ void testHeadlessServerProfile() {
         }
     };
 
-    assert(profile.validate());
+    TRILLION_TEST_CHECK(profile.validate());
 }
 
 void testLimitsFailClosed() {
     RuntimeLimits invalid{
         .logicalProcessorCount = 0U
     };
-    assert(!invalid.validate());
+    TRILLION_TEST_CHECK(!invalid.validate());
 
     RuntimeLimits impossibleMemory{
         .physicalMemoryBytes = 1024U,
         .memoryBudgetBytes = 2048U
     };
-    assert(!impossibleMemory.validate());
+    TRILLION_TEST_CHECK(!impossibleMemory.validate());
 }
 
 void testCapabilityExtensions() {
@@ -137,15 +137,15 @@ void testCapabilityExtensions() {
     const auto touch = profile.capabilities.registerCapability(
         "input.touch",
         ApiVersion{1, 0, 0});
-    assert(touch);
+    TRILLION_TEST_CHECK(touch);
 
     const auto haptics = profile.capabilities.registerCapability(
         "input.haptics",
         ApiVersion{1, 0, 0});
-    assert(haptics);
+    TRILLION_TEST_CHECK(haptics);
 
-    assert(profile.capabilities.supports("input.touch", ApiVersion{1, 0, 0}));
-    assert(profile.validate());
+    TRILLION_TEST_CHECK(profile.capabilities.supports("input.touch", ApiVersion{1, 0, 0}));
+    TRILLION_TEST_CHECK(profile.validate());
 }
 
 void testAdditionalDeviceClasses() {
@@ -157,7 +157,7 @@ void testAdditionalDeviceClasses() {
         .endianness = Endianness::Little,
         .addressWidth = AddressWidth::Bits64
     };
-    assert(ipad.validate());
+    TRILLION_TEST_CHECK(ipad.validate());
 
     const PlatformTarget chromebook{
         .operatingSystem = OperatingSystem::ChromeOS,
@@ -167,7 +167,7 @@ void testAdditionalDeviceClasses() {
         .endianness = Endianness::Little,
         .addressWidth = AddressWidth::Bits64
     };
-    assert(chromebook.validate());
+    TRILLION_TEST_CHECK(chromebook.validate());
 
     const PlatformTarget handheld{
         .operatingSystem = OperatingSystem::Linux,
@@ -177,7 +177,7 @@ void testAdditionalDeviceClasses() {
         .endianness = Endianness::Little,
         .addressWidth = AddressWidth::Bits64
     };
-    assert(handheld.validate());
+    TRILLION_TEST_CHECK(handheld.validate());
 
     const PlatformTarget xr{
         .operatingSystem = OperatingSystem::VisionOS,
@@ -187,7 +187,7 @@ void testAdditionalDeviceClasses() {
         .endianness = Endianness::Little,
         .addressWidth = AddressWidth::Bits64
     };
-    assert(xr.validate());
+    TRILLION_TEST_CHECK(xr.validate());
 
     const PlatformTarget cloud{
         .operatingSystem = OperatingSystem::Linux,
@@ -197,7 +197,7 @@ void testAdditionalDeviceClasses() {
         .endianness = Endianness::Little,
         .addressWidth = AddressWidth::Bits64
     };
-    assert(cloud.validate());
+    TRILLION_TEST_CHECK(cloud.validate());
 }
 
 } // namespace

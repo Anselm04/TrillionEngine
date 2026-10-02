@@ -22,17 +22,9 @@
 namespace trillion::security {
 namespace {
 
-constexpr std::uint64_t kDefaultMemoryBytes = 256ULL * 1024ULL * 1024ULL;
 constexpr rlim_t kDefaultCpuSeconds = 30;
 
 bool setResourceLimits() {
-    rlimit memoryLimit{};
-    memoryLimit.rlim_cur = static_cast<rlim_t>(kDefaultMemoryBytes);
-    memoryLimit.rlim_max = static_cast<rlim_t>(kDefaultMemoryBytes);
-    if (setrlimit(RLIMIT_AS, &memoryLimit) != 0) {
-        return false;
-    }
-
     rlimit cpuLimit{};
     cpuLimit.rlim_cur = kDefaultCpuSeconds;
     cpuLimit.rlim_max = kDefaultCpuSeconds + 1;
@@ -183,7 +175,6 @@ public:
             IsolationControl::EnvironmentScrubbed,
             IsolationControl::SecretInheritanceBlocked,
             IsolationControl::CpuQuota,
-            IsolationControl::MemoryQuota,
             IsolationControl::CrashContainment,
             IsolationControl::RestartableWorkload
         }};

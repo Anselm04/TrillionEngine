@@ -49,7 +49,10 @@ bool enterNoNetworkSandbox() {
 #pragma clang diagnostic pop
 
     if (error != nullptr) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
         sandbox_free_error(error);
+#pragma clang diagnostic pop
     }
     return result == 0;
 }

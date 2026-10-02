@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "engine": "TrillionEngine",
+  "principle": "No recovery control is considered production-ready from documentation alone.",
+  "required_controls": [
+    {
+      "id": "protected-main",
+      "requirement": "The default branch must enforce required review and required security/recovery checks.",
+      "verification": "GitHub repository administration evidence",
+      "current_state": "external-unverified"
+    },
+    {
+      "id": "dual-independent-offsite",
+      "requirement": "At least two encrypted recovery copies must exist outside the primary source-control failure domain.",
+      "verification": "Upload, retrieve, authenticate, decrypt and restore-test both copies",
+      "current_state": "interface-ready-provider-unverified"
+    },
+    {
+      "id": "immutable-retention",
+      "requirement": "At least one independent recovery store must prevent the backup writer from deleting or shortening retained recovery points.",
+      "verification": "Provider policy/object-lock evidence and attempted-delete denial",
+      "current_state": "provider-unverified"
+    },
+    {
+      "id": "independent-recovery-alerting",
+      "requirement": "Backup or recovery failures must surface without relying on a developer noticing a workflow page.",
+      "verification": "Scheduled watchdog plus future independent external alert channel",
+      "current_state": "github-watchdog-target"
+    },
+    {
+      "id": "database-point-in-time-recovery",
+      "requirement": "Any future production database must support point-in-time or equivalent continuous recovery before becoming production-critical.",
+      "verification": "Measured restore drill to an isolated database",
+      "current_state": "reserved"
+    },
+    {
+      "id": "machine-readable-secret-inventory",
+      "requirement": "Every required secret or trust credential must have a non-secret inventory entry, owner boundary, rotation trigger and recovery procedure.",
+      "verification": "Recovery readiness validation",
+      "current_state": "implemented"
+    },
+    {
+      "id": "signing-trust-recovery",
+      "requirement": "Release, package, application and console signing authorities must have independent recovery/rotation procedures before use.",
+      "verification": "Clean replacement-key drill without exposing private key material",
+      "current_state": "reserved"
+    },
+    {
+      "id": "known-good-artifact-recovery",
+      "requirement": "Verified build artifacts must be retained with exact source and digest identity independently of the ability to rebuild later.",
+      "verification": "Artifact manifest plus checksum verification",
+      "current_state": "implemented-by-workflow"
+    },
+    {
+      "id": "provider-configuration-recovery",
+      "requirement": "Production provider configuration must be reconstructable from declarative definitions or verified exports.",
+      "verification": "Clean-account reconstruction drill",
+      "current_state": "inventory-ready"
+    },
+    {
+      "id": "measured-recovery-objectives",
+      "requirement": "RTO/RPO claims must be based on recorded recovery drills.",
+      "verification": "Recovery metrics artifact",
+      "current_state": "implemented-for-repository"
+    },
+    {
+      "id": "clean-room-total-loss-drill",
+      "requirement": "A periodic drill must assume loss of normal workstation, source-control session and production credentials.",
+      "verification": "Recorded clean-room recovery evidence",
+      "current_state": "manual-drill-required"
+    }
+  ]
+}

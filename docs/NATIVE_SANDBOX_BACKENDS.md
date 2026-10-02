@@ -85,3 +85,16 @@ A backend passes only when:
 - the parent process's test secret environment variable is not inherited.
 
 A backend does not receive the `FilesystemDenyByDefault` capability merely because policy documentation exists; the native implementation and escape test must pass on that operating system.
+
+
+## Behavioral filesystem proof
+
+Native CI does not accept capability advertising by itself. The Windows, Linux and macOS native test jobs launch a real sandboxed probe executable.
+
+The probe must:
+
+1. successfully write inside its assigned sandbox root;
+2. fail to read a deliberately created sibling file outside the sandbox root; and
+3. write a proof file inside the root only after the outside read is denied.
+
+A backend is not considered filesystem-isolated when this behavioral test fails.

@@ -1,5 +1,6 @@
 #include "trillion/security/FilesystemBroker.hpp"
 
+#include <stdexcept>
 #include <system_error>
 #include <utility>
 
@@ -16,32 +17,17 @@ std::filesystem::path resolveForPolicy(
         return {};
     }
 
-    const auto absolute =
-        std::filesystem::absolute(input, error).lexically_normal();
+    const auto absolute = std::filesystem::absolute(input, error);
     if (error) {
         return {};
     }
 
-    if (std::filesystem::exists(absolute, error)) {
-        if (error) {
-            return {};
-        }
-        return std::filesystem::weakly_canonical(absolute, error);
-    }
-    error.clear();
-
-    auto parent = absolute.parent_path();
-    if (parent.empty()) {
-        parent = ".";
-    }
-
-    const auto canonicalParent =
-        std::filesystem::weakly_canonical(parent, error);
-    if (error) {
+    const auto resolved = std::filesystem::weakly_canonical(absolute, error);
+    if (error || resolved.empty()) {
         return {};
     }
 
-    return (canonicalParent / absolute.filename()).lexically_normal();
+    return resolved.lexically_normal();
 }
 
 bool pathWithin(
@@ -58,6 +44,14 @@ bool pathWithin(
     }
 
     return true;
+}
+
+std::size_t pathDepth(const std::filesystem::path& path) noexcept {
+    std::size_t depth = 0;
+    for (auto it = path.begin(); it != path.end(); ++it) {
+        ++depth;
+    }
+    return depth;
 }
 
 bool grantAllows(
@@ -79,7 +73,32 @@ bool grantAllows(
 } // namespace
 
 FilesystemBroker::FilesystemBroker(FilesystemPolicy policy)
-    : policy_(std::move(policy)) {}
+    : policy_(std::move(policy)) {
+    std::error_code error;
+
+    for (auto& grant : policy_.grants) {
+        const auto resolvedRoot = resolveForPolicy(grant.root, error);
+        if (error || resolvedRoot.empty()) {
+            throw std::invalid_argument(
+                "filesystem grant root could not be resolved safely");
+        }
+
+        const bool exists = std::filesystem::exists(resolvedRoot, error);
+        if (error || !exists) {
+            throw std::invalid_argument(
+                "filesystem grant root must already exist");
+        }
+
+        const bool isDirectory =
+            std::filesystem::is_directory(resolvedRoot, error);
+        if (error || !isDirectory) {
+            throw std::invalid_argument(
+                "filesystem grant root must be a directory");
+        }
+
+        grant.root = resolvedRoot;
+    }
+}
 
 const FilesystemPolicy& FilesystemBroker::policy() const noexcept {
     return policy_;
@@ -98,34 +117,41 @@ FilesystemDecision FilesystemBroker::authorize(
         };
     }
 
+    const FilesystemGrant* matchingGrant = nullptr;
+    std::size_t matchingDepth = 0;
+
     for (const auto& grant : policy_.grants) {
-        const auto grantRoot = resolveForPolicy(grant.root, error);
-        if (error || grantRoot.empty()) {
-            error.clear();
+        if (!pathWithin(resolved, grant.root)) {
             continue;
         }
 
-        if (pathWithin(resolved, grantRoot)) {
-            if (!grantAllows(grant, access)) {
-                return FilesystemDecision{
-                    false,
-                    resolved,
-                    "requested filesystem operation is not granted"
-                };
-            }
+        const auto depth = pathDepth(grant.root);
+        if (matchingGrant == nullptr || depth > matchingDepth) {
+            matchingGrant = &grant;
+            matchingDepth = depth;
+        }
+    }
 
+    if (matchingGrant != nullptr) {
+        if (!grantAllows(*matchingGrant, access)) {
             return FilesystemDecision{
-                true,
-                resolved,
-                "explicit filesystem grant"
+                false,
+                {},
+                "requested filesystem operation is not granted"
             };
         }
+
+        return FilesystemDecision{
+            true,
+            resolved,
+            "explicit filesystem grant"
+        };
     }
 
     if (policy_.denyByDefault) {
         return FilesystemDecision{
             false,
-            resolved,
+            {},
             "deny-by-default filesystem policy"
         };
     }

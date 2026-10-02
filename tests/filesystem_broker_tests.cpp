@@ -4,7 +4,8 @@
 
 #include <filesystem>
 #include <fstream>
-#include <string>
+#include <stdexcept>
+#include <system_error>
 #include <utility>
 
 using namespace trillion::security;
@@ -17,15 +18,19 @@ int main() {
     const auto allowed = base / "allowed";
     const auto outside = base / "outside";
     const auto readOnly = base / "read-only";
+    const auto restricted = allowed / "restricted";
 
     std::error_code error;
     fs::remove_all(base, error);
     error.clear();
+
     fs::create_directories(allowed, error);
     TRILLION_TEST_CHECK(!error);
     fs::create_directories(outside, error);
     TRILLION_TEST_CHECK(!error);
     fs::create_directories(readOnly, error);
+    TRILLION_TEST_CHECK(!error);
+    fs::create_directories(restricted, error);
     TRILLION_TEST_CHECK(!error);
 
     FilesystemPolicy policy;
@@ -44,12 +49,26 @@ int main() {
         false,
         false
     });
+    policy.grants.push_back({
+        restricted,
+        true,
+        false,
+        false,
+        false
+    });
 
     FilesystemBroker broker(std::move(policy));
 
-    TRILLION_TEST_CHECK(
+    const auto createDecision =
         broker.authorize(
             allowed / "asset.bin",
+            FilesystemAccess::Create);
+    TRILLION_TEST_CHECK(createDecision.allowed);
+    TRILLION_TEST_CHECK(!createDecision.resolvedPath.empty());
+
+    TRILLION_TEST_CHECK(
+        broker.authorize(
+            allowed / "new-directory" / "new-asset.bin",
             FilesystemAccess::Create).allowed);
 
     TRILLION_TEST_CHECK(
@@ -57,10 +76,12 @@ int main() {
             allowed / "asset.bin",
             FilesystemAccess::Write).allowed);
 
-    TRILLION_TEST_CHECK(
-        !broker.authorize(
+    const auto outsideDecision =
+        broker.authorize(
             outside / "stolen.bin",
-            FilesystemAccess::Read).allowed);
+            FilesystemAccess::Read);
+    TRILLION_TEST_CHECK(!outsideDecision.allowed);
+    TRILLION_TEST_CHECK(outsideDecision.resolvedPath.empty());
 
     TRILLION_TEST_CHECK(
         broker.authorize(
@@ -78,6 +99,81 @@ int main() {
         !broker.authorize(
             traversal,
             FilesystemAccess::Create).allowed);
+
+    TRILLION_TEST_CHECK(
+        broker.authorize(
+            restricted / "reference.dat",
+            FilesystemAccess::Read).allowed);
+    TRILLION_TEST_CHECK(
+        !broker.authorize(
+            restricted / "protected.dat",
+            FilesystemAccess::Write).allowed);
+    TRILLION_TEST_CHECK(
+        !broker.authorize(
+            restricted / "protected.dat",
+            FilesystemAccess::Create).allowed);
+    TRILLION_TEST_CHECK(
+        !broker.authorize(
+            restricted / "protected.dat",
+            FilesystemAccess::Remove).allowed);
+
+    const auto emptyDecision =
+        broker.authorize({}, FilesystemAccess::Read);
+    TRILLION_TEST_CHECK(!emptyDecision.allowed);
+    TRILLION_TEST_CHECK(emptyDecision.resolvedPath.empty());
+
+    const auto escapeLink = allowed / "escape-link";
+    fs::create_directory_symlink(outside, escapeLink, error);
+    if (!error) {
+        TRILLION_TEST_CHECK(
+            !broker.authorize(
+                escapeLink / "outside.dat",
+                FilesystemAccess::Read).allowed);
+        TRILLION_TEST_CHECK(
+            !broker.authorize(
+                escapeLink / "created.dat",
+                FilesystemAccess::Create).allowed);
+    }
+    error.clear();
+
+    bool rejectedMissingGrantRoot = false;
+    try {
+        FilesystemPolicy unsafePolicy;
+        unsafePolicy.grants.push_back({
+            base / "does-not-exist",
+            true,
+            true,
+            true,
+            true
+        });
+        [[maybe_unused]] FilesystemBroker unsafeBroker(
+            std::move(unsafePolicy));
+    } catch (const std::invalid_argument&) {
+        rejectedMissingGrantRoot = true;
+    }
+    TRILLION_TEST_CHECK(rejectedMissingGrantRoot);
+
+    bool rejectedFileGrantRoot = false;
+    const auto fileRoot = base / "not-a-directory";
+    {
+        std::ofstream file(fileRoot);
+        file << "not a grant directory";
+    }
+    try {
+        FilesystemPolicy unsafePolicy;
+        unsafePolicy.grants.push_back({
+            fileRoot,
+            true,
+            false,
+            false,
+            false
+        });
+        [[maybe_unused]] FilesystemBroker unsafeBroker(
+            std::move(unsafePolicy));
+    } catch (const std::invalid_argument&) {
+        rejectedFileGrantRoot = true;
+    }
+    TRILLION_TEST_CHECK(rejectedFileGrantRoot);
 
     const auto model = currentDeviceFilesystemIsolationModel();
     TRILLION_TEST_CHECK(model.denyByDefaultRequired);

@@ -115,7 +115,12 @@ jobs:
           cd /tmp/trillionengine-recovery
           cmake -S . -B build-recovery-sanitized             -DTRILLION_BUILD_TESTS=ON             -DCMAKE_BUILD_TYPE=Debug             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
           cmake --build build-recovery-sanitized --parallel
-          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1           UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1           ctest --test-dir build-recovery-sanitized --output-on-failure
+          # The native sandbox probe deliberately enforces a tight virtual-address-space ceiling.
+          # AddressSanitizer reserves a very large shadow address space, so this behavioral probe
+          # cannot run meaningfully under ASan. Native Linux CI exercises the real sandbox probe.
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
+            UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
+            ctest --test-dir build-recovery-sanitized --output-on-failure -E trillion_native_sandbox_backend_tests
 
       - name: Prepare encrypted recovery object
         id: encryption

@@ -1,6 +1,7 @@
 #include "trillion/third_party/Gatekeeper.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <utility>
 
 namespace trillion::third_party {
@@ -10,6 +11,13 @@ bool containsCapability(
     const std::vector<Capability>& allowed,
     Capability requested) {
     return std::find(allowed.begin(), allowed.end(), requested) != allowed.end();
+}
+
+bool isSha256(const std::string& value) {
+    return value.size() == 64 &&
+           std::all_of(value.begin(), value.end(), [](unsigned char ch) {
+               return std::isxdigit(ch) != 0;
+           });
 }
 
 void reject(
@@ -28,9 +36,14 @@ GateDecision Gatekeeper::evaluate(
     decision.effectiveMode = ExecutionMode::OutOfProcessSandbox;
 
     if (manifest.adapterId.empty() || manifest.vendorId.empty() ||
-        manifest.version.empty() || manifest.packageDigestSha256.empty()) {
+        manifest.version.empty() || manifest.revocationId.empty()) {
         reject(decision, RejectionCode::MissingIdentity,
-               "adapterId, vendorId, version and package digest are required");
+               "adapterId, vendorId, version and revocationId are required");
+    }
+
+    if (!isSha256(manifest.packageDigestSha256)) {
+        reject(decision, RejectionCode::InvalidDigest,
+               "package digest must be a 64-character SHA-256 hex value");
     }
 
     if (manifest.api.major != policy.supportedApiMajor) {

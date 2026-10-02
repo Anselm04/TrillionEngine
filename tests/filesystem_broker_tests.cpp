@@ -98,6 +98,36 @@ int main() {
         writableRoot.path.allows(FilesystemAccess::Remove));
     TRILLION_TEST_CHECK(broker.revalidate(writableRoot.path));
 
+
+    const auto pendingAnchor = allowed / "pending-anchor";
+    const auto pendingAnchorOld = allowed / "pending-anchor-old";
+    const auto pendingTarget =
+        pendingAnchor / "future-directory" / "asset.bin";
+    fs::create_directories(pendingAnchor, error);
+    TRILLION_TEST_CHECK(!error);
+
+    const auto pendingAuthorization =
+        broker.authorizePath(
+            pendingTarget,
+            FilesystemAccess::Create);
+    TRILLION_TEST_CHECK(pendingAuthorization.decision.allowed);
+    TRILLION_TEST_CHECK(pendingAuthorization.path.valid());
+    TRILLION_TEST_CHECK(!pendingAuthorization.path.identityBound());
+    TRILLION_TEST_CHECK(
+        pendingAuthorization.path.matchesCurrentObject());
+    TRILLION_TEST_CHECK(
+        broker.revalidate(pendingAuthorization.path));
+
+    fs::rename(pendingAnchor, pendingAnchorOld, error);
+    TRILLION_TEST_CHECK(!error);
+    fs::create_directories(pendingAnchor, error);
+    TRILLION_TEST_CHECK(!error);
+
+    TRILLION_TEST_CHECK(
+        !pendingAuthorization.path.matchesCurrentObject());
+    TRILLION_TEST_CHECK(
+        !broker.revalidate(pendingAuthorization.path));
+
     TRILLION_TEST_CHECK(
         broker.authorize(
             allowed / "new-directory" / "new-asset.bin",

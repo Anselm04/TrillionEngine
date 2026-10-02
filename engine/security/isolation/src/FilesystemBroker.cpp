@@ -69,6 +69,40 @@ FilesystemObjectIdentity readObjectIdentity(
 #endif
 }
 
+struct FilesystemObjectAnchor {
+    std::filesystem::path path;
+    FilesystemObjectIdentity identity;
+};
+
+FilesystemObjectAnchor nearestExistingAncestor(
+    const std::filesystem::path& path) noexcept {
+    std::error_code error;
+    auto candidate = path.parent_path();
+
+    while (!candidate.empty()) {
+        const bool exists = std::filesystem::exists(candidate, error);
+        if (error) {
+            return {};
+        }
+
+        if (exists) {
+            const auto identity = readObjectIdentity(candidate);
+            if (!identity.available) {
+                return {};
+            }
+            return FilesystemObjectAnchor{candidate, identity};
+        }
+
+        const auto parent = candidate.parent_path();
+        if (parent == candidate) {
+            break;
+        }
+        candidate = parent;
+    }
+
+    return {};
+}
+
 std::filesystem::path resolveForPolicy(
     const std::filesystem::path& input,
     std::error_code& error) {
@@ -195,8 +229,19 @@ bool BrokeredFilesystemPath::matchesCurrentObject() const noexcept {
     if (!valid()) {
         return false;
     }
+
+    if (anchorIdentityAvailable_) {
+        const auto currentAnchor = readObjectIdentity(anchorPath_);
+        if (!currentAnchor.available ||
+            currentAnchor.device != anchorIdentityDevice_ ||
+            currentAnchor.object != anchorIdentityObject_) {
+            return false;
+        }
+    }
+
     if (!identityAvailable_) {
-        return scope_ == BrokeredPathScope::SingleOperation;
+        return scope_ == BrokeredPathScope::SingleOperation &&
+               anchorIdentityAvailable_;
     }
 
     const auto current = readObjectIdentity(resolvedPath_);
@@ -317,6 +362,13 @@ FilesystemAuthorization FilesystemBroker::authorizePath(
 
     const auto resolvedPath = decision.resolvedPath;
     const auto identity = readObjectIdentity(resolvedPath);
+    const auto anchor = nearestExistingAncestor(resolvedPath);
+    if (!identity.available && !anchor.identity.available) {
+        return deniedAuthorization(
+            std::move(decision),
+            "brokered path identity anchor could not be established");
+    }
+
     return FilesystemAuthorization{
         std::move(decision),
         BrokeredFilesystemPath{
@@ -325,7 +377,11 @@ FilesystemAuthorization FilesystemBroker::authorizePath(
             BrokeredPathScope::SingleOperation,
             identity.available,
             identity.device,
-            identity.object
+            identity.object,
+            anchor.path,
+            anchor.identity.available,
+            anchor.identity.device,
+            anchor.identity.object
         }
     };
 }
@@ -373,7 +429,11 @@ FilesystemAuthorization FilesystemBroker::authorizeReadOnlyPath(
             BrokeredPathScope::ReadOnly,
             true,
             identity.device,
-            identity.object
+            identity.object,
+            nearestExistingAncestor(resolvedPath).path,
+            nearestExistingAncestor(resolvedPath).identity.available,
+            nearestExistingAncestor(resolvedPath).identity.device,
+            nearestExistingAncestor(resolvedPath).identity.object
         }
     };
 }
@@ -431,7 +491,11 @@ FilesystemAuthorization FilesystemBroker::authorizeMutableRoot(
             BrokeredPathScope::MutableRoot,
             true,
             identity.device,
-            identity.object
+            identity.object,
+            nearestExistingAncestor(resolvedPath).path,
+            nearestExistingAncestor(resolvedPath).identity.available,
+            nearestExistingAncestor(resolvedPath).identity.device,
+            nearestExistingAncestor(resolvedPath).identity.object
         }
     };
 }

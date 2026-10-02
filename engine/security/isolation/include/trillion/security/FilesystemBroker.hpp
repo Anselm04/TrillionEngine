@@ -88,13 +88,21 @@ private:
         BrokeredPathScope scope,
         bool identityAvailable,
         std::uint64_t identityDevice,
-        std::uint64_t identityObject)
+        std::uint64_t identityObject,
+        std::filesystem::path anchorPath,
+        bool anchorIdentityAvailable,
+        std::uint64_t anchorIdentityDevice,
+        std::uint64_t anchorIdentityObject)
         : resolvedPath_(std::move(resolvedPath)),
           access_(access),
           scope_(scope),
           identityAvailable_(identityAvailable),
           identityDevice_(identityDevice),
-          identityObject_(identityObject) {}
+          identityObject_(identityObject),
+          anchorPath_(std::move(anchorPath)),
+          anchorIdentityAvailable_(anchorIdentityAvailable),
+          anchorIdentityDevice_(anchorIdentityDevice),
+          anchorIdentityObject_(anchorIdentityObject) {}
 
     std::filesystem::path resolvedPath_;
     FilesystemAccess access_{FilesystemAccess::Read};
@@ -102,6 +110,10 @@ private:
     bool identityAvailable_{false};
     std::uint64_t identityDevice_{0};
     std::uint64_t identityObject_{0};
+    std::filesystem::path anchorPath_;
+    bool anchorIdentityAvailable_{false};
+    std::uint64_t anchorIdentityDevice_{0};
+    std::uint64_t anchorIdentityObject_{0};
 };
 
 struct FilesystemAuthorization {

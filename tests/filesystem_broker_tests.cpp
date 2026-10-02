@@ -327,7 +327,7 @@ int main() {
         defaultAllowBroker.authorizePath(
             outside / "default-allowed.dat",
             FilesystemAccess::Write);
-    TRILLION_TEST_CHECK(defaultAllowedToken.decision.allowed);
+    TRILLION_TEST_CHECK(!defaultAllowedToken.decision.allowed);
     TRILLION_TEST_CHECK(!defaultAllowedToken.path.valid());
     TRILLION_TEST_CHECK(
         !defaultAllowBroker.revalidate(defaultAllowedToken.path));

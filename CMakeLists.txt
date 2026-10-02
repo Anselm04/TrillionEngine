@@ -117,6 +117,9 @@ if(TRILLION_BUILD_TESTS)
     add_executable(trillion_sandbox_filesystem_probe tests/sandbox_filesystem_probe.cpp)
     trillion_enable_warnings(trillion_sandbox_filesystem_probe)
 
+    add_executable(trillion_filesystem_sandbox_probe tests/filesystem_sandbox_probe.cpp)
+    trillion_enable_warnings(trillion_filesystem_sandbox_probe)
+
     add_executable(trillion_native_sandbox_backend_tests tests/native_sandbox_backend_tests.cpp)
     target_link_libraries(trillion_native_sandbox_backend_tests PRIVATE trillion_isolation_security)
     target_include_directories(trillion_native_sandbox_backend_tests PRIVATE tests)

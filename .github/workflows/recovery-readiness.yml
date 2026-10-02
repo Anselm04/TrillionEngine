@@ -1,0 +1,70 @@
+name: TrillionEngine Recovery Readiness
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+      - 'recovery/**'
+      - 'docs/RECOVERY_ARCHITECTURE.md'
+      - 'docs/TOTAL_LOSS_RECOVERY.md'
+      - 'CMakeLists.txt'
+      - 'engine/**'
+      - 'tests/**'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recovery-contract:
+    name: Validate recovery foundation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate recovery contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          c = json.loads(Path("recovery/recovery-contract.json").read_text())
+          assert c["schema_version"] == 1
+          assert c["engine"] == "TrillionEngine"
+          ids = [item["id"] for item in c["classes"]]
+          assert len(ids) == len(set(ids))
+          required = {
+              "source-control", "repository-metadata", "build-artifacts",
+              "database", "object-storage", "queue-event-stream",
+              "identity-access", "secrets-credentials", "signing-trust",
+              "deployment-provider", "dns-domain", "payments-commerce",
+              "external-integrations", "observability", "console-platform",
+              "generated-products", "infrastructure-definition",
+              "future-unknown"
+          }
+          assert required.issubset(set(ids))
+          assert all(item.get("required") is True for item in c["classes"])
+          PY
+
+      - name: Verify recovery documents and workflows
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s docs/RECOVERY_ARCHITECTURE.md
+          test -s docs/TOTAL_LOSS_RECOVERY.md
+          test -s .github/workflows/recovery-repository.yml
+          test -s .github/workflows/recovery-metadata.yml
+
+      - name: Verify engine remains recoverable
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-recovery-readiness -DTRILLION_BUILD_TESTS=ON
+          cmake --build build-recovery-readiness --parallel
+          ctest --test-dir build-recovery-readiness --output-on-failure

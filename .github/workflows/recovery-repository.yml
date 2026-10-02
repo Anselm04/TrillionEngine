@@ -1,0 +1,213 @@
+name: TrillionEngine Repository Recovery
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '19 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trillionengine-repository-recovery
+  cancel-in-progress: false
+
+jobs:
+  snapshot-restore-verify:
+    name: Snapshot, restore, rebuild and verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TRILLION_RECOVERY_KEY: ${{ secrets.TRILLION_RECOVERY_KEY }}
+      TRILLION_OFFSITE_A_ENDPOINT: ${{ secrets.TRILLION_OFFSITE_A_ENDPOINT }}
+      TRILLION_OFFSITE_A_REGION: ${{ secrets.TRILLION_OFFSITE_A_REGION }}
+      TRILLION_OFFSITE_A_BUCKET: ${{ secrets.TRILLION_OFFSITE_A_BUCKET }}
+      TRILLION_OFFSITE_A_ACCESS_KEY_ID: ${{ secrets.TRILLION_OFFSITE_A_ACCESS_KEY_ID }}
+      TRILLION_OFFSITE_A_SECRET_ACCESS_KEY: ${{ secrets.TRILLION_OFFSITE_A_SECRET_ACCESS_KEY }}
+      TRILLION_OFFSITE_B_ENDPOINT: ${{ secrets.TRILLION_OFFSITE_B_ENDPOINT }}
+      TRILLION_OFFSITE_B_REGION: ${{ secrets.TRILLION_OFFSITE_B_REGION }}
+      TRILLION_OFFSITE_B_BUCKET: ${{ secrets.TRILLION_OFFSITE_B_BUCKET }}
+      TRILLION_OFFSITE_B_ACCESS_KEY_ID: ${{ secrets.TRILLION_OFFSITE_B_ACCESS_KEY_ID }}
+      TRILLION_OFFSITE_B_SECRET_ACCESS_KEY: ${{ secrets.TRILLION_OFFSITE_B_SECRET_ACCESS_KEY }}
+
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Validate repository before snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fsck --full --strict
+          test -s CMakeLists.txt
+          test -s recovery/recovery-contract.json
+          test -s docs/TOTAL_LOSS_RECOVERY.md
+
+      - name: Build recovery snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p recovery-output
+          git bundle create recovery-output/trillionengine.bundle --all
+          git archive --format=tar.gz --output="recovery-output/trillionengine-source-${GITHUB_SHA}.tar.gz" HEAD
+
+          git rev-parse HEAD > recovery-output/HEAD.sha
+          git show -s --format='%H%n%cI%n%s' HEAD > recovery-output/HEAD.txt
+          git show-ref > recovery-output/refs.txt
+          git branch -a > recovery-output/branches.txt
+          git tag --list > recovery-output/tags.txt
+          git bundle list-heads recovery-output/trillionengine.bundle > recovery-output/bundle-heads.txt
+
+          cat > recovery-output/RECOVERY_MANIFEST.txt <<EOF
+          repository=${GITHUB_REPOSITORY}
+          commit=${GITHUB_SHA}
+          run_id=${GITHUB_RUN_ID}
+          run_attempt=${GITHUB_RUN_ATTEMPT}
+          created_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          schema=trillionengine-recovery-v1
+          EOF
+
+          (
+            cd recovery-output
+            sha256sum               trillionengine.bundle               "trillionengine-source-${GITHUB_SHA}.tar.gz"               HEAD.sha HEAD.txt refs.txt branches.txt tags.txt bundle-heads.txt               RECOVERY_MANIFEST.txt > SHA256SUMS
+            sha256sum --check SHA256SUMS
+          )
+
+          git bundle verify recovery-output/trillionengine.bundle
+
+      - name: Rehearse total repository restore
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/trillionengine-recovery
+          git clone recovery-output/trillionengine.bundle /tmp/trillionengine-recovery
+          cd /tmp/trillionengine-recovery
+          git fsck --full --strict
+          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
+
+          cmake -S . -B build -DTRILLION_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release --parallel
+          ctest --test-dir build -C Release --output-on-failure
+
+      - name: Run restored sanitizer verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /tmp/trillionengine-recovery
+          cmake -S . -B build-recovery-sanitized             -DTRILLION_BUILD_TESTS=ON             -DCMAKE_BUILD_TYPE=Debug             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+          cmake --build build-recovery-sanitized --parallel
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1           UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1           ctest --test-dir build-recovery-sanitized --output-on-failure
+
+      - name: Prepare encrypted recovery object
+        id: encryption
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p encrypted-recovery
+          archive="encrypted-recovery/trillionengine-recovery-${GITHUB_SHA}.tar.gz"
+          encrypted="${archive}.enc"
+
+          tar -C recovery-output -czf "$archive" .
+          sha256sum "$archive" > "${archive}.sha256"
+
+          if [ -z "${TRILLION_RECOVERY_KEY:-}" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Independent encryption/off-site replication is not active until TRILLION_RECOVERY_KEY is configured."
+            exit 0
+          fi
+
+          printf '%s' "$TRILLION_RECOVERY_KEY" |             openssl enc -aes-256-cbc -salt -pbkdf2 -iter 300000 -md sha256             -pass stdin -in "$archive" -out "$encrypted"
+
+          sha256sum "$encrypted" > "${encrypted}.sha256"
+          openssl dgst -sha256 -hmac "$TRILLION_RECOVERY_KEY" "$encrypted" > "${encrypted}.hmac"
+          rm -f "$archive"
+
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+          echo "encrypted=$encrypted" >> "$GITHUB_OUTPUT"
+
+      - name: Verify encrypted recovery object locally
+        if: steps.encryption.outputs.enabled == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          encrypted="${{ steps.encryption.outputs.encrypted }}"
+          sha256sum --check "${encrypted}.sha256"
+
+          actual_hmac="$(openssl dgst -sha256 -hmac "$TRILLION_RECOVERY_KEY" "$encrypted")"
+          expected_hmac="$(cat "${encrypted}.hmac")"
+          test "$actual_hmac" = "$expected_hmac"
+
+          printf '%s' "$TRILLION_RECOVERY_KEY" |             openssl enc -d -aes-256-cbc -pbkdf2 -iter 300000 -md sha256             -pass stdin -in "$encrypted" -out /tmp/trillionengine-recovery.tar.gz
+
+          rm -rf /tmp/trillionengine-encrypted-verify
+          mkdir -p /tmp/trillionengine-encrypted-verify
+          tar -C /tmp/trillionengine-encrypted-verify -xzf /tmp/trillionengine-recovery.tar.gz
+          (
+            cd /tmp/trillionengine-encrypted-verify
+            sha256sum --check SHA256SUMS
+            test "$(cat HEAD.sha)" = "${GITHUB_SHA}"
+            git bundle verify trillionengine.bundle
+          )
+
+      - name: Replicate to off-site target A and verify retrieval
+        if: steps.encryption.outputs.enabled == 'true' && env.TRILLION_OFFSITE_A_BUCKET != ''
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ env.TRILLION_OFFSITE_A_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ env.TRILLION_OFFSITE_A_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ env.TRILLION_OFFSITE_A_REGION }}
+        run: |
+          set -euo pipefail
+          encrypted="${{ steps.encryption.outputs.encrypted }}"
+          key="trillionengine/$(date -u +%Y/%m/%d)/${GITHUB_SHA}/$(basename "$encrypted")"
+          aws --endpoint-url "$TRILLION_OFFSITE_A_ENDPOINT" s3 cp "$encrypted" "s3://$TRILLION_OFFSITE_A_BUCKET/$key" --no-progress
+          aws --endpoint-url "$TRILLION_OFFSITE_A_ENDPOINT" s3 cp "${encrypted}.sha256" "s3://$TRILLION_OFFSITE_A_BUCKET/$key.sha256" --no-progress
+          aws --endpoint-url "$TRILLION_OFFSITE_A_ENDPOINT" s3 cp "${encrypted}.hmac" "s3://$TRILLION_OFFSITE_A_BUCKET/$key.hmac" --no-progress
+          mkdir -p /tmp/offsite-a
+          aws --endpoint-url "$TRILLION_OFFSITE_A_ENDPOINT" s3 cp "s3://$TRILLION_OFFSITE_A_BUCKET/$key" /tmp/offsite-a/recovery.enc --no-progress
+          test "$(sha256sum /tmp/offsite-a/recovery.enc | cut -d' ' -f1)" = "$(cut -d' ' -f1 "${encrypted}.sha256")"
+
+      - name: Replicate to off-site target B and verify retrieval
+        if: steps.encryption.outputs.enabled == 'true' && env.TRILLION_OFFSITE_B_BUCKET != ''
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ env.TRILLION_OFFSITE_B_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ env.TRILLION_OFFSITE_B_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ env.TRILLION_OFFSITE_B_REGION }}
+        run: |
+          set -euo pipefail
+          encrypted="${{ steps.encryption.outputs.encrypted }}"
+          key="trillionengine/$(date -u +%Y/%m/%d)/${GITHUB_SHA}/$(basename "$encrypted")"
+          aws --endpoint-url "$TRILLION_OFFSITE_B_ENDPOINT" s3 cp "$encrypted" "s3://$TRILLION_OFFSITE_B_BUCKET/$key" --no-progress
+          aws --endpoint-url "$TRILLION_OFFSITE_B_ENDPOINT" s3 cp "${encrypted}.sha256" "s3://$TRILLION_OFFSITE_B_BUCKET/$key.sha256" --no-progress
+          aws --endpoint-url "$TRILLION_OFFSITE_B_ENDPOINT" s3 cp "${encrypted}.hmac" "s3://$TRILLION_OFFSITE_B_BUCKET/$key.hmac" --no-progress
+          mkdir -p /tmp/offsite-b
+          aws --endpoint-url "$TRILLION_OFFSITE_B_ENDPOINT" s3 cp "s3://$TRILLION_OFFSITE_B_BUCKET/$key" /tmp/offsite-b/recovery.enc --no-progress
+          test "$(sha256sum /tmp/offsite-b/recovery.enc | cut -d' ' -f1)" = "$(cut -d' ' -f1 "${encrypted}.sha256")"
+
+      - name: Report independent recovery coverage
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          [ -n "${TRILLION_OFFSITE_A_BUCKET:-}" ] && count=$((count + 1))
+          [ -n "${TRILLION_OFFSITE_B_BUCKET:-}" ] && count=$((count + 1))
+          echo "Independent off-site targets configured: $count"
+          if [ "$count" -lt 2 ]; then
+            echo "::warning::Full independent two-target replication is not yet configured."
+          fi
+
+      - name: Retain verified recovery artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: trillionengine-recovery-${{ github.sha }}
+          path: recovery-output/
+          retention-days: 90
+          if-no-files-found: error
+          compression-level: 0

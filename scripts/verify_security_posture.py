@@ -117,17 +117,26 @@ for offsite in ("offsite-a", "offsite-b"):
     assert "audit-logs" in props
 
 observability = load("security/observability-boundary.json")
+authority = observability["authority_model"]
 inv = observability["invariants"]
-assert observability["providers"]["datadog"]["authority"] == "telemetry-only"
-assert observability["providers"]["sentry"]["authority"] == "telemetry-only"
-assert inv["engine_startup_must_not_require_observability_provider"] is True
-assert inv["security_policy_must_not_be_fetched_from_observability_provider"] is True
-assert inv["provider_outage_must_not_disable_isolation"] is True
-assert inv["provider_outage_must_not_disable_recovery"] is True
-assert inv["no_signing_authority"] is True
-assert inv["no_recovery_authority"] is True
+assert observability["schema_version"] == 2
+assert authority["owner"] == "TrillionEngine"
+assert authority["external_security_runtime_dependencies_allowed"] is False
+assert authority["external_observability_runtime_dependencies_allowed"] is False
+assert authority["external_security_agents_allowed_in_core"] is False
+assert authority["external_collectors_allowed_in_core"] is False
+assert authority["external_control_plane_allowed"] is False
+assert authority["provider_credentials_allowed_in_core"] is False
+assert authority["remote_policy_authority_allowed"] is False
+assert inv["engine_startup_must_not_require_external_observability"] is True
+assert inv["security_policy_must_be_local_first_party"] is True
+assert inv["isolation_must_remain_local_first_party"] is True
+assert inv["recovery_must_remain_local_first_party"] is True
+assert inv["signing_authority_must_remain_first_party"] is True
+assert inv["repository_administration_authority_must_remain_first_party"] is True
 assert inv["secret_values_forbidden_in_event_payloads"] is True
 assert inv["security_and_recovery_failures_must_not_be_sampled_away"] is True
+assert observability["storage_model"]["export_disabled_by_default"] is True
 
 isolation_source = text("engine/security/isolation/src/Isolation.cpp")
 for control in (

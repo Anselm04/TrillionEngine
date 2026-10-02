@@ -78,52 +78,49 @@ bool enterFilesystemAndNetworkSandbox(const WorkloadSpec& workload) {
         << "(version 1)"
         << "(deny default)"
         << "(allow process-exec)"
-        << "(allow signal (target self))"
+        << "(allow process-fork)"
+        << "(allow signal (target same-sandbox))"
         << "(allow sysctl-read)"
+        << "(allow mach-lookup)"
+        << "(allow file-read* (literal \"/\"))"
         << "(allow file-read* (subpath \"/System\"))"
-        << "(allow file-read* (subpath \"/usr/lib\"))"
-        << "(allow file-read* (subpath \"/usr/share\"))"
-        << "(allow file-read* (subpath \"/Library/Apple/System/Library\"))"
+        << "(allow file-read* (subpath \"/usr\"))"
+        << "(allow file-read* (subpath \"/Library\"))"
         << "(allow file-read* (subpath \"/private/var/db/dyld\"))"
         << "(allow file-read* (literal \"/dev/null\"))"
+        << "(allow file-read* (literal \"/dev/urandom\"))"
+        << "(allow file-read* (literal \"/dev/random\"))";
+
+    const auto executablePath =
+        std::filesystem::absolute(workload.executable, error)
+            .lexically_normal();
+    if (error) {
+        return false;
+    }
+
+    profile
+        << "(allow file-read* (subpath \""
+        << escapeProfileString(executablePath.parent_path().string())
+        << "\"))"
         << "(allow file-read* (literal \""
-        << escapeProfileString(
-               std::filesystem::weakly_canonical(
-                   std::filesystem::absolute(workload.executable, error)
-                       .lexically_normal(),
-                   error)
-                   .string())
+        << escapeProfileString(executablePath.string())
         << "\"))"
         << "(allow file-read* file-write* (subpath \""
         << escapeProfileString(root.string())
         << "\"))";
 
-    if (error) {
-        return false;
-    }
-
     for (const auto& pathString : workload.readOnlyPaths) {
-        auto path =
+        const auto path =
             std::filesystem::absolute(pathString, error).lexically_normal();
         if (error || !std::filesystem::exists(path, error)) {
             return false;
         }
         error.clear();
-        path = std::filesystem::weakly_canonical(path, error);
-        if (error) {
-            return false;
-        }
 
-        profile << "(allow file-read* ("
-                << (std::filesystem::is_directory(path, error)
-                        ? "subpath"
-                        : "literal")
-                << " \""
-                << escapeProfileString(path.string())
-                << "\"))";
-        if (error) {
-            return false;
-        }
+        profile
+            << "(allow file-read* (subpath \""
+            << escapeProfileString(path.string())
+            << "\"))";
     }
 
     char* sandboxError = nullptr;

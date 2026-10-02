@@ -1,0 +1,150 @@
+name: TrillionEngine Security Baseline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '23 5 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-security:
+    name: Source security and policy validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Reject obvious committed credential material
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re
+          import subprocess
+          from pathlib import Path
+
+          patterns = {
+              "GitHub classic token": re.compile(r"\bghp_[A-Za-z0-9]{30,}\b"),
+              "GitHub fine-grained token": re.compile(r"\bgithub_pat_[A-Za-z0-9_]{40,}\b"),
+              "OpenAI project key": re.compile(r"\bsk-proj-[A-Za-z0-9_-]{20,}\b"),
+              "AWS access key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+              "PEM private key": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")
+          }
+
+          files = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          findings = []
+          for name in files:
+              if not name:
+                  continue
+              path = Path(name)
+              try:
+                  text = path.read_text(errors="ignore")
+              except OSError:
+                  continue
+              for label, regex in patterns.items():
+                  if regex.search(text):
+                      findings.append(f"{name}: possible {label}")
+
+          if findings:
+              raise SystemExit("Potential credential material detected:\n" + "\n".join(findings))
+          PY
+
+      - name: Validate machine-readable security controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          dependency = json.loads(Path("security/dependency-register.json").read_text())
+          supply = json.loads(Path("security/supply-chain-policy.json").read_text())
+          recovery = json.loads(Path("recovery/recovery-contract.json").read_text())
+
+          assert dependency["schema_version"] == 1
+          assert dependency["runtime_dependencies"] == []
+          assert supply["rules"]["github_actions_pinned_to_full_sha"] is True
+          assert supply["rules"]["secret_values_in_repository_forbidden"] is True
+          assert supply["rules"]["known_good_artifacts_digest_bound"] is True
+          assert recovery["objectives"]["repository_rpo"] == "one trusted main commit"
+          PY
+
+      - name: Verify repository security files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s SECURITY.md
+          test -s .github/CODEOWNERS
+          test -s .github/dependabot.yml
+          test -s docs/SECURITY_THREAT_MODEL.md
+          test -s security/dependency-register.json
+          test -s security/supply-chain-policy.json
+
+  hardened-build:
+    name: Hardened Linux build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Configure hardened build
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-hardened             -DTRILLION_BUILD_TESTS=ON             -DCMAKE_BUILD_TYPE=RelWithDebInfo             -DCMAKE_CXX_FLAGS="-fstack-protector-strong -D_FORTIFY_SOURCE=3 -fPIE"             -DCMAKE_EXE_LINKER_FLAGS="-Wl,-z,relro,-z,now,-z,noexecstack -pie"
+
+      - name: Build
+        run: cmake --build build-hardened --parallel
+
+      - name: Test
+        run: ctest --test-dir build-hardened --output-on-failure
+
+  clang-static-analysis:
+    name: Clang static analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Install clang-tidy
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y clang-tidy
+
+      - name: Generate compilation database
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-static             -DTRILLION_BUILD_TESTS=ON             -DCMAKE_BUILD_TYPE=Debug             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Run security-focused clang-tidy checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' sources < <(find engine -type f -name '*.cpp' -print0 | sort -z)
+          if [ "${#sources[@]}" -eq 0 ]; then
+            echo "No C++ implementation files found."
+            exit 1
+          fi
+
+          clang-tidy             -p build-static             -checks='-*,clang-analyzer-*,bugprone-*'             --warnings-as-errors='clang-analyzer-*'             "${sources[@]}"

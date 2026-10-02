@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "engine": "TrillionEngine",
+  "policy": "deny-by-default-filesystem-everywhere",
+  "scope": "all TrillionEngine-owned filesystem access and every lower-trust workload on every supported or reserved device class",
+  "invariants": {
+    "default_access": "deny",
+    "explicit_grants_required": true,
+    "engine_filesystem_broker_required": true,
+    "path_traversal_rejected": true,
+    "secret_and_recovery_locations_never_implicitly_granted": true,
+    "platform_native_sandbox_required_when_hostile_code_can_execute": true,
+    "missing_platform_enforcement_fails_closed": true
+  },
+  "platforms": [
+    {"platform":"windows","boundary":"native-process-sandbox-plus-broker","evidence":"runtime-verified"},
+    {"platform":"linux","boundary":"native-process-sandbox-plus-broker","evidence":"runtime-verified"},
+    {"platform":"macos","boundary":"native-process-sandbox-plus-broker","evidence":"runtime-verified"},
+    {"platform":"android","boundary":"platform-app-sandbox-plus-broker","evidence":"toolchain-compiled"},
+    {"platform":"ios-ipados","boundary":"platform-app-sandbox-plus-broker","evidence":"toolchain-compiled"},
+    {"platform":"tvos-visionos","boundary":"platform-app-sandbox-plus-broker","evidence":"architecture-reserved"},
+    {"platform":"web-wasm","boundary":"browser-sandbox-plus-broker","evidence":"toolchain-compiled"},
+    {"platform":"chromeos","boundary":"host-runtime-sandbox-plus-broker","evidence":"architecture-reserved"},
+    {"platform":"gaming-handheld","boundary":"host-os-native-sandbox-plus-broker","evidence":"inherits-verified-host-backend"},
+    {"platform":"server-cloud","boundary":"native-or-container-boundary-plus-broker","evidence":"architecture-reserved"},
+    {"platform":"freebsd","boundary":"broker-plus-host-isolation-required","evidence":"architecture-reserved"},
+    {"platform":"playstation","boundary":"platform-holder-sandbox-plus-broker","evidence":"restricted-sdk-required"},
+    {"platform":"xbox","boundary":"platform-holder-sandbox-plus-broker","evidence":"restricted-sdk-required"},
+    {"platform":"nintendo","boundary":"platform-holder-sandbox-plus-broker","evidence":"restricted-sdk-required"},
+    {"platform":"embedded-custom","boundary":"broker-plus-host-isolation-required","evidence":"architecture-reserved"}
+  ]
+}

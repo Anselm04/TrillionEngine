@@ -59,6 +59,8 @@ add_subdirectory(engine/domains/01_core_runtime)
 
 add_library(trillion_isolation_security STATIC
     engine/security/isolation/src/Isolation.cpp
+    engine/security/isolation/src/FilesystemBroker.cpp
+    engine/security/isolation/src/DeviceFilesystemIsolation.cpp
     engine/security/isolation/src/WorkloadSupervisor.cpp
     engine/security/isolation/src/NativeSandboxBackend.cpp
     engine/security/isolation/src/LinuxSandboxBackend.cpp
@@ -113,6 +115,12 @@ if(TRILLION_BUILD_TESTS)
     target_include_directories(trillion_isolation_security_tests PRIVATE tests)
     trillion_enable_warnings(trillion_isolation_security_tests)
     add_test(NAME trillion_isolation_security_tests COMMAND trillion_isolation_security_tests)
+
+    add_executable(trillion_filesystem_broker_tests tests/filesystem_broker_tests.cpp)
+    target_link_libraries(trillion_filesystem_broker_tests PRIVATE trillion_isolation_security)
+    target_include_directories(trillion_filesystem_broker_tests PRIVATE tests)
+    trillion_enable_warnings(trillion_filesystem_broker_tests)
+    add_test(NAME trillion_filesystem_broker_tests COMMAND trillion_filesystem_broker_tests)
 
     add_executable(trillion_sandbox_filesystem_probe tests/sandbox_filesystem_probe.cpp)
     trillion_enable_warnings(trillion_sandbox_filesystem_probe)

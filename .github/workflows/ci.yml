@@ -68,7 +68,7 @@ jobs:
           -DCMAKE_SYSTEM_NAME=Linux
 
       - name: Build
-        run: cmake --build build --config Release --target trillion_core_runtime --parallel
+        run: cmake --build build --config Release --target trillion_core_runtime trillion_isolation_security --parallel
 
   android-cross-compile:
     name: Cross compile / Android ${{ matrix.abi }}
@@ -97,7 +97,7 @@ jobs:
           -DANDROID_PLATFORM=android-24
 
       - name: Build
-        run: cmake --build build --config Release --target trillion_core_runtime --parallel
+        run: cmake --build build --config Release --target trillion_core_runtime trillion_isolation_security --parallel
 
   webassembly-cross-compile:
     name: Cross compile / WebAssembly
@@ -116,7 +116,7 @@ jobs:
         run: emcmake cmake -S . -B build -DTRILLION_BUILD_TESTS=OFF
 
       - name: Build
-        run: cmake --build build --config Release --target trillion_core_runtime --parallel
+        run: cmake --build build --config Release --target trillion_core_runtime trillion_isolation_security --parallel
 
   windows-arm64-cross-compile:
     name: Cross compile / Windows ARM64
@@ -130,7 +130,7 @@ jobs:
         run: cmake -S . -B build -A ARM64 -DTRILLION_BUILD_TESTS=OFF
 
       - name: Build
-        run: cmake --build build --config Release --target trillion_core_runtime --parallel
+        run: cmake --build build --config Release --target trillion_core_runtime trillion_isolation_security --parallel
 
   apple-mobile-cross-compile:
     name: Cross compile / Apple mobile ARM64
@@ -150,7 +150,7 @@ jobs:
           -DCMAKE_OSX_ARCHITECTURES=arm64
 
       - name: Build iOS/iPadOS device library
-        run: cmake --build build-ios --config Release --target trillion_core_runtime --parallel
+        run: cmake --build build-ios --config Release --target trillion_core_runtime trillion_isolation_security --parallel
 
 
   linux-sanitizers:

@@ -74,6 +74,7 @@ jobs:
           sandbox = json.loads(Path("security/third-party-sandbox-profile.json").read_text())
           partner_requirements = json.loads(Path("third_party/partner/certification-requirements.json").read_text())
           partner_registry = json.loads(Path("third_party/partner/registry.json").read_text())
+          device_fs = json.loads(Path("security/device-filesystem-isolation.json").read_text())
 
           assert dependency["schema_version"] == 1
           assert dependency["runtime_dependencies"] == []
@@ -91,6 +92,10 @@ jobs:
           assert sandbox["failure"]["adapter_crash_must_not_crash_engine"] is True
           assert partner_requirements["certification_grants_privileged_engine_access"] is False
           assert partner_registry["partners"] == []
+          assert device_fs["policy"] == "deny-by-default-filesystem-everywhere"
+          assert device_fs["invariants"]["default_access"] == "deny"
+          assert device_fs["invariants"]["engine_filesystem_broker_required"] is True
+          assert device_fs["invariants"]["missing_platform_enforcement_fails_closed"] is True
           PY
 
       - name: Verify repository security files
@@ -108,6 +113,8 @@ jobs:
           test -s docs/CERTIFIED_PARTNER_PROGRAM.md
           test -s docs/TRILLION_ISOLATION_SECURITY_LAYER.md
           test -s docs/NATIVE_SANDBOX_BACKENDS.md
+          test -s docs/UNIVERSAL_FILESYSTEM_ISOLATION.md
+          test -s security/device-filesystem-isolation.json
           test -s third_party/BOUNDARY.md
           test -s schemas/third-party-adapter-manifest.schema.json
           test -s schemas/third-party-revocation-list.schema.json

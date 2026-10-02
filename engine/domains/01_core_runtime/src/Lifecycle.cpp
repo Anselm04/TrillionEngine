@@ -1,8 +1,11 @@
 #include "trillion/core/foundation/Lifecycle.hpp"
 
+#include <string>
+
 namespace trillion::core::foundation {
 
-std::string_view toString(const LifecycleState state) noexcept {
+std::string_view toString(
+    const LifecycleState state) noexcept {
     switch (state) {
     case LifecycleState::Constructed: return "constructed";
     case LifecycleState::Configured: return "configured";
@@ -16,7 +19,9 @@ std::string_view toString(const LifecycleState state) noexcept {
     return "unknown";
 }
 
-bool canTransition(const LifecycleState from, const LifecycleState to) noexcept {
+bool canTransition(
+    const LifecycleState from,
+    const LifecycleState to) noexcept {
     switch (from) {
     case LifecycleState::Constructed:
         return to == LifecycleState::Configured ||
@@ -49,7 +54,7 @@ bool canTransition(const LifecycleState from, const LifecycleState to) noexcept 
 
 Result<void> validateTransition(
     const LifecycleState from,
-    const LifecycleState to) noexcept {
+    const LifecycleState to) {
     if (canTransition(from, to)) {
         return Result<void>::success();
     }

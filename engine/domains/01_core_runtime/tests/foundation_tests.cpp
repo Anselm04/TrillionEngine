@@ -6,6 +6,7 @@
 #include "trillion/core/foundation/Result.hpp"
 #include "trillion/core/foundation/StrongId.hpp"
 
+#include <array>
 #include <cstdint>
 #include <string>
 
@@ -61,25 +62,83 @@ void testApiVersion() {
 void testLifecycle() {
     using namespace trillion::core::foundation;
 
-    TRILLION_TEST_CHECK(canTransition(
+    constexpr std::array states{
         LifecycleState::Constructed,
-        LifecycleState::Configured));
-    TRILLION_TEST_CHECK(canTransition(
         LifecycleState::Configured,
-        LifecycleState::Starting));
-    TRILLION_TEST_CHECK(canTransition(
         LifecycleState::Starting,
-        LifecycleState::Running));
-    TRILLION_TEST_CHECK(!canTransition(
         LifecycleState::Running,
-        LifecycleState::Constructed));
+        LifecycleState::Stopping,
+        LifecycleState::Stopped,
+        LifecycleState::Failed
+    };
 
-    const auto invalid = validateTransition(
-        LifecycleState::Running,
-        LifecycleState::Constructed);
-    TRILLION_TEST_CHECK(!invalid);
-    TRILLION_TEST_CHECK(invalid.error() != nullptr);
-    TRILLION_TEST_CHECK(invalid.error()->code == ErrorCode::InvalidState);
+    const auto expectedTransition = [](
+        LifecycleState from,
+        LifecycleState to) noexcept {
+        switch (from) {
+        case LifecycleState::Constructed:
+            return to == LifecycleState::Configured ||
+                   to == LifecycleState::Failed;
+        case LifecycleState::Configured:
+            return to == LifecycleState::Starting ||
+                   to == LifecycleState::Failed;
+        case LifecycleState::Starting:
+            return to == LifecycleState::Running ||
+                   to == LifecycleState::Stopping ||
+                   to == LifecycleState::Failed;
+        case LifecycleState::Running:
+            return to == LifecycleState::Stopping ||
+                   to == LifecycleState::Failed;
+        case LifecycleState::Stopping:
+            return to == LifecycleState::Stopped ||
+                   to == LifecycleState::Failed;
+        case LifecycleState::Stopped:
+            return to == LifecycleState::Configured ||
+                   to == LifecycleState::Starting ||
+                   to == LifecycleState::Failed;
+        case LifecycleState::Failed:
+            return to == LifecycleState::Stopping ||
+                   to == LifecycleState::Stopped ||
+                   to == LifecycleState::Configured;
+        }
+        return false;
+    };
+
+    for (const auto from : states) {
+        TRILLION_TEST_CHECK(toString(from) != "unknown");
+
+        for (const auto to : states) {
+            const bool expected = expectedTransition(from, to);
+            TRILLION_TEST_CHECK(
+                canTransition(from, to) == expected);
+
+            const auto validation =
+                validateTransition(from, to);
+            TRILLION_TEST_CHECK(
+                static_cast<bool>(validation) == expected);
+
+            if (!expected) {
+                TRILLION_TEST_CHECK(
+                    validation.error() != nullptr);
+                TRILLION_TEST_CHECK(
+                    validation.error()->code ==
+                    ErrorCode::InvalidState);
+                TRILLION_TEST_CHECK(
+                    validation.error()->message.find(
+                        toString(from)) != std::string::npos);
+                TRILLION_TEST_CHECK(
+                    validation.error()->message.find(
+                        toString(to)) != std::string::npos);
+            }
+        }
+    }
+
+    // No state is silently self-idempotent; callers must deliberately choose
+    // whether a repeated lifecycle command is accepted by their own layer.
+    for (const auto state : states) {
+        TRILLION_TEST_CHECK(
+            !canTransition(state, state));
+    }
 }
 
 void testCapabilities() {

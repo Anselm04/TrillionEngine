@@ -17,10 +17,18 @@ enum class LifecycleState : std::uint8_t {
     Failed
 };
 
-[[nodiscard]] std::string_view toString(LifecycleState state) noexcept;
-[[nodiscard]] bool canTransition(LifecycleState from, LifecycleState to) noexcept;
-[[nodiscard]] Result<void> validateTransition(
+[[nodiscard]] std::string_view toString(
+    LifecycleState state) noexcept;
+
+[[nodiscard]] bool canTransition(
     LifecycleState from,
     LifecycleState to) noexcept;
+
+// This function can allocate while constructing diagnostic text and therefore
+// intentionally is not noexcept. Callers receive a normal Result failure for
+// invalid transitions; allocation failures are not disguised as termination.
+[[nodiscard]] Result<void> validateTransition(
+    LifecycleState from,
+    LifecycleState to);
 
 } // namespace trillion::core::foundation

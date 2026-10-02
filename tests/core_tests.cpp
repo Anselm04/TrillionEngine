@@ -321,6 +321,11 @@ int main() {
         TRILLION_TEST_CHECK(
             failingEngine.lastFailure()->stage ==
             EngineFailureStage::Startup);
+        TRILLION_TEST_CHECK(
+            failingEngine.lastFailure()->moduleName ==
+            "FailingProbe");
+        TRILLION_TEST_CHECK(
+            failingEngine.lastFailure()->relatedModuleName.empty());
 
         bool acceptedModuleAfterFailedStartup = true;
         try {
@@ -356,6 +361,12 @@ int main() {
         TRILLION_TEST_CHECK(
             dirtyRollbackEngine.lastFailure()->stage ==
             EngineFailureStage::StartupRollback);
+        TRILLION_TEST_CHECK(
+            dirtyRollbackEngine.lastFailure()->moduleName ==
+            "FailingProbe");
+        TRILLION_TEST_CHECK(
+            dirtyRollbackEngine.lastFailure()->relatedModuleName ==
+            "DirtyRollbackProbe");
     }
 
     {
@@ -373,6 +384,9 @@ int main() {
         TRILLION_TEST_CHECK(
             dirtyShutdownEngine.lastFailure()->stage ==
             EngineFailureStage::Shutdown);
+        TRILLION_TEST_CHECK(
+            dirtyShutdownEngine.lastFailure()->moduleName ==
+            "DirtyShutdownProbe");
     }
 
     {
@@ -490,6 +504,9 @@ int main() {
         TRILLION_TEST_CHECK(
             healthEngine.lastFailure()->stage ==
             EngineFailureStage::Watchdog);
+        TRILLION_TEST_CHECK(
+            healthEngine.lastFailure()->moduleName ==
+            "HealthProbe");
     }
 
     {

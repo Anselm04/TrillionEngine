@@ -25,6 +25,8 @@ void ModuleRegistry::add(std::unique_ptr<Module> module) {
 
 void ModuleRegistry::startupAll() {
     lastShutdownClean_ = true;
+    lastStartupFailureModule_ = nullptr;
+    lastShutdownFailureModule_ = nullptr;
 
     std::size_t started = 0;
     try {
@@ -32,24 +34,38 @@ void ModuleRegistry::startupAll() {
             modules_[started]->startup();
         }
     } catch (...) {
+        lastStartupFailureModule_ = modules_[started].get();
+
         bool rollbackClean = true;
         while (started > 0) {
             --started;
             modules_[started]->shutdown();
-            rollbackClean =
-                modules_[started]->shutdownSucceeded() &&
-                rollbackClean;
+            if (!modules_[started]->shutdownSucceeded()) {
+                rollbackClean = false;
+                if (lastShutdownFailureModule_ == nullptr) {
+                    lastShutdownFailureModule_ =
+                        modules_[started].get();
+                }
+            }
         }
+
         lastShutdownClean_ = rollbackClean;
         throw;
     }
 }
 
 bool ModuleRegistry::shutdownAll() noexcept {
+    lastShutdownFailureModule_ = nullptr;
+
     bool clean = true;
     for (auto it = modules_.rbegin(); it != modules_.rend(); ++it) {
         (*it)->shutdown();
-        clean = (*it)->shutdownSucceeded() && clean;
+        if (!(*it)->shutdownSucceeded()) {
+            clean = false;
+            if (lastShutdownFailureModule_ == nullptr) {
+                lastShutdownFailureModule_ = it->get();
+            }
+        }
     }
 
     lastShutdownClean_ = clean;
@@ -63,16 +79,35 @@ void ModuleRegistry::watchdogAll(double fixedDeltaSeconds) noexcept {
 }
 
 bool ModuleRegistry::allHealthy() const noexcept {
-    for (const auto& module : modules_) {
-        if (module->health() == ModuleHealth::Unhealthy) {
-            return false;
-        }
-    }
-    return true;
+    return firstUnhealthyModuleName().empty();
 }
 
 bool ModuleRegistry::lastShutdownClean() const noexcept {
     return lastShutdownClean_;
+}
+
+std::string_view
+ModuleRegistry::lastStartupFailureModuleName() const noexcept {
+    return lastStartupFailureModule_ != nullptr
+        ? lastStartupFailureModule_->name()
+        : std::string_view{};
+}
+
+std::string_view
+ModuleRegistry::lastShutdownFailureModuleName() const noexcept {
+    return lastShutdownFailureModule_ != nullptr
+        ? lastShutdownFailureModule_->name()
+        : std::string_view{};
+}
+
+std::string_view
+ModuleRegistry::firstUnhealthyModuleName() const noexcept {
+    for (const auto& module : modules_) {
+        if (module->health() == ModuleHealth::Unhealthy) {
+            return module->name();
+        }
+    }
+    return {};
 }
 
 Module* ModuleRegistry::find(std::string_view name) noexcept {

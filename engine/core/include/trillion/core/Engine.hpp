@@ -32,6 +32,8 @@ enum class EngineFailureStage : std::uint8_t {
 struct EngineFailure {
     EngineFailureStage stage{EngineFailureStage::Startup};
     std::string_view message;
+    std::string_view moduleName;
+    std::string_view relatedModuleName;
 };
 
 class Engine final {
@@ -64,7 +66,9 @@ private:
 
     void recordFailure(
         EngineFailureStage stage,
-        std::string_view message) noexcept;
+        std::string_view message,
+        std::string_view moduleName = {},
+        std::string_view relatedModuleName = {}) noexcept;
 
     EngineConfig config_;
     ModuleRegistry modules_;

@@ -50,14 +50,22 @@ void Engine::start() {
     } catch (...) {
         state_ = EngineLifecycleState::Stopped;
         stopRequested_ = false;
+        const auto startupModule =
+            modules_.lastStartupFailureModuleName();
+        const auto rollbackModule =
+            modules_.lastShutdownFailureModuleName();
+
         if (modules_.lastShutdownClean()) {
             recordFailure(
                 EngineFailureStage::Startup,
-                "module startup failed");
+                "module startup failed",
+                startupModule);
         } else {
             recordFailure(
                 EngineFailureStage::StartupRollback,
-                "module startup failed and rollback was not clean");
+                "module startup failed and rollback was not clean",
+                startupModule,
+                rollbackModule);
         }
         throw;
     }
@@ -91,7 +99,8 @@ void Engine::performStop() noexcept {
     if (!clean) {
         recordFailure(
             EngineFailureStage::Shutdown,
-            "one or more modules reported shutdown failure");
+            "one or more modules reported shutdown failure",
+            modules_.lastShutdownFailureModuleName());
     }
 }
 
@@ -119,6 +128,9 @@ void Engine::runFrames(
         modules_.watchdogAll(fixedDeltaSeconds_);
 
         if (!modules_.allHealthy()) {
+            const auto unhealthyModule =
+                modules_.firstUnhealthyModuleName();
+
             frameInProgress_ = false;
             stopRequested_ = false;
 
@@ -126,13 +138,19 @@ void Engine::runFrames(
             const bool clean = modules_.shutdownAll();
             state_ = EngineLifecycleState::Stopped;
 
-            recordFailure(
-                clean
-                    ? EngineFailureStage::Watchdog
-                    : EngineFailureStage::Shutdown,
-                clean
-                    ? "module watchdog reported unhealthy state"
-                    : "watchdog stop encountered shutdown failure");
+            if (clean) {
+                recordFailure(
+                    EngineFailureStage::Watchdog,
+                    "module watchdog reported unhealthy state",
+                    unhealthyModule);
+            } else {
+                recordFailure(
+                    EngineFailureStage::Shutdown,
+                    "watchdog stop encountered shutdown failure",
+                    modules_.lastShutdownFailureModuleName(),
+                    unhealthyModule);
+            }
+
             throw std::runtime_error(
                 "Module watchdog reported unhealthy state");
         }
@@ -194,8 +212,15 @@ ModuleRegistry& Engine::modules() noexcept {
 
 void Engine::recordFailure(
     EngineFailureStage stage,
-    std::string_view message) noexcept {
-    lastFailure_ = EngineFailure{stage, message};
+    std::string_view message,
+    std::string_view moduleName,
+    std::string_view relatedModuleName) noexcept {
+    lastFailure_ = EngineFailure{
+        stage,
+        message,
+        moduleName,
+        relatedModuleName
+    };
 }
 
 } // namespace trillion::core

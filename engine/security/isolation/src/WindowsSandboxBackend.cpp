@@ -199,7 +199,9 @@ void cleanupRecord(ProcessRecord& record) {
     }
 
     for (auto& grant : record.pathGrants) {
-        restoreSandboxDirectory(grant);
+        for (auto& pathGrant : grants) {
+                restoreSandboxDirectory(pathGrant);
+            }
     }
 
     if (!record.profileName.empty()) {
@@ -300,7 +302,9 @@ public:
                 NO_INHERITANCE,
                 executableGrant)) {
             for (auto& grant : grants) {
-                restoreSandboxDirectory(grant);
+                for (auto& pathGrant : grants) {
+                restoreSandboxDirectory(pathGrant);
+            }
             }
             FreeSid(appContainerSid);
             return false;
@@ -313,7 +317,9 @@ public:
                     .lexically_normal();
             if (fsError || !std::filesystem::exists(absoluteReadOnly, fsError)) {
                 for (auto& grant : grants) {
-                    restoreSandboxDirectory(grant);
+                    for (auto& pathGrant : grants) {
+                restoreSandboxDirectory(pathGrant);
+            }
                 }
                 FreeSid(appContainerSid);
                 return false;
@@ -332,7 +338,9 @@ public:
                     inheritance,
                     readGrant)) {
                 for (auto& grant : grants) {
-                    restoreSandboxDirectory(grant);
+                    for (auto& pathGrant : grants) {
+                restoreSandboxDirectory(pathGrant);
+            }
                 }
                 FreeSid(appContainerSid);
                 return false;
@@ -343,7 +351,9 @@ public:
         HANDLE job = CreateJobObjectW(nullptr, nullptr);
         if (job == nullptr) {
             for (auto& grant : grants) {
-                restoreSandboxDirectory(grant);
+                for (auto& pathGrant : grants) {
+                restoreSandboxDirectory(pathGrant);
+            }
             }
             FreeSid(appContainerSid);
             return false;
@@ -368,7 +378,9 @@ public:
                 &limits,
                 sizeof(limits))) {
             CloseHandle(job);
-            restoreSandboxDirectory(grant);
+            for (auto& pathGrant : grants) {
+                restoreSandboxDirectory(pathGrant);
+            }
             FreeSid(appContainerSid);
             return false;
         }
@@ -378,7 +390,9 @@ public:
             nullptr, 1, 0, &attributeBytes);
         if (attributeBytes == 0) {
             CloseHandle(job);
-            restoreSandboxDirectory(grant);
+            for (auto& pathGrant : grants) {
+                restoreSandboxDirectory(pathGrant);
+            }
             FreeSid(appContainerSid);
             return false;
         }
@@ -391,7 +405,9 @@ public:
         if (!InitializeProcThreadAttributeList(
                 attributeList, 1, 0, &attributeBytes)) {
             CloseHandle(job);
-            restoreSandboxDirectory(grant);
+            for (auto& pathGrant : grants) {
+                restoreSandboxDirectory(pathGrant);
+            }
             FreeSid(appContainerSid);
             return false;
         }
@@ -412,7 +428,9 @@ public:
                 nullptr)) {
             DeleteProcThreadAttributeList(attributeList);
             CloseHandle(job);
-            restoreSandboxDirectory(grant);
+            for (auto& pathGrant : grants) {
+                restoreSandboxDirectory(pathGrant);
+            }
             FreeSid(appContainerSid);
             return false;
         }
@@ -425,12 +443,12 @@ public:
         std::vector<wchar_t> environment;
         const auto appendEnvironment = [&environment](const std::wstring& entry) {
             environment.insert(environment.end(), entry.begin(), entry.end());
-            environment.push_back(L'\\0');
+            environment.push_back(L'\0');
         };
         appendEnvironment(L"PATH=C:\\Windows\\System32");
         appendEnvironment(L"TRILLION_SANDBOX=1");
         appendEnvironment(L"TRILLION_SANDBOX_ROOT=" + root);
-        environment.push_back(L'\\0');
+        environment.push_back(L'\0');
 
         const DWORD creationFlags =
             CREATE_SUSPENDED |
@@ -455,7 +473,9 @@ public:
 
         if (!created) {
             CloseHandle(job);
-            restoreSandboxDirectory(grant);
+            for (auto& pathGrant : grants) {
+                restoreSandboxDirectory(pathGrant);
+            }
             return false;
         }
 
@@ -464,7 +484,9 @@ public:
             CloseHandle(processInfo.hThread);
             CloseHandle(processInfo.hProcess);
             CloseHandle(job);
-            restoreSandboxDirectory(grant);
+            for (auto& pathGrant : grants) {
+                restoreSandboxDirectory(pathGrant);
+            }
             return false;
         }
 
@@ -473,7 +495,9 @@ public:
             CloseHandle(processInfo.hThread);
             CloseHandle(processInfo.hProcess);
             CloseHandle(job);
-            restoreSandboxDirectory(grant);
+            for (auto& pathGrant : grants) {
+                restoreSandboxDirectory(pathGrant);
+            }
             return false;
         }
 

@@ -73,6 +73,10 @@ target_include_directories(trillion_isolation_security
 target_compile_features(trillion_isolation_security PUBLIC cxx_std_20)
 trillion_enable_warnings(trillion_isolation_security)
 
+if(WIN32)
+    target_link_libraries(trillion_isolation_security PRIVATE userenv advapi32)
+endif()
+
 add_library(trillion_third_party_boundary STATIC
     engine/integrations/third_party/src/Gatekeeper.cpp
 )

@@ -8,17 +8,17 @@ TrillionEngine is designed for use across:
 
 **Windows • Linux • macOS • Android • iPhone • iPad • Web • Desktop • Laptop • Mobile • Tablet • Handheld • XR • Cloud • Xbox • PlayStation • Nintendo • Other supported devices**
 
-Xbox, PlayStation and Nintendo support uses official platform SDKs and is subject to the relevant platform-holder requirements and approvals.
+Support for controlled platforms such as Xbox, PlayStation and Nintendo is subject to the developer obtaining their own approval, credentials, development access and permissions directly from the relevant platform holder.
 
 ## TrillionEngine Developer Program
 
-The **TrillionEngine Developer Program** gives approved developers and studios access to the TrillionEngine SDK, development tools, documentation and approved platform capabilities needed to build and power their own games.
+The **TrillionEngine Developer Program** gives approved developers and studios access to the TrillionEngine SDK, development tools, documentation and TrillionEngine capabilities approved for their project.
 
 ### How access works
 
 Developers and studios apply for access and provide information about themselves, their business or developer identity, and the game or project they want to build.
 
-Applications are reviewed before access is granted. Approval is project-based and access is limited to the SDK, tools, platform capabilities and services approved for that developer or studio.
+Applications are reviewed before access is granted. Approval is project-based and access is limited to the SDK, tools, TrillionEngine capabilities and services approved for that developer or studio.
 
 ### Developer Program criteria
 
@@ -41,9 +41,9 @@ Access may be reviewed again if the developer, studio, project, ownership, platf
 
 ### Platform access
 
-Approval to the TrillionEngine Developer Program does not replace any separate approval required by a platform holder.
+TrillionEngine Developer Program approval does not include or provide access to third-party platform SDKs, developer programs, credentials, development hardware or platform-holder accounts.
 
-Developers targeting Xbox, PlayStation, Nintendo, Apple or other controlled platforms remain responsible for obtaining the official developer, publishing, SDK, hardware or platform permissions required by those platform holders.
+Developers targeting Xbox, PlayStation, Nintendo, Apple or any other controlled platform are responsible for applying directly to the relevant platform holder and obtaining their own required approvals, credentials, SDK access, development access and permissions under that platform holder's own terms.
 
 ### Fees and licensing
 

@@ -226,10 +226,16 @@ public:
         if (pid == 0) {
             close(statusPipe[0]);
 
-            if (setpgid(0, 0) != 0 ||
-                !setResourceLimits() ||
-                !enterFilesystemAndNetworkSandbox(workload)) {
-                (void)writeFailure(statusPipe[1], errno);
+            if (setpgid(0, 0) != 0) {
+                (void)writeFailure(statusPipe[1], 1000 + (errno == 0 ? 1 : errno));
+                _exit(126);
+            }
+            if (!setResourceLimits()) {
+                (void)writeFailure(statusPipe[1], 2000 + (errno == 0 ? 1 : errno));
+                _exit(126);
+            }
+            if (!enterFilesystemAndNetworkSandbox(workload)) {
+                (void)writeFailure(statusPipe[1], 3000 + (errno == 0 ? 1 : errno));
                 _exit(126);
             }
 

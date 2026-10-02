@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "engine": "TrillionEngine",
+  "principle": "Observability receives narrowly scoped evidence; it never becomes a control-plane authority.",
+  "providers": {
+    "datadog": {
+      "integration_mode": "optional-adapter",
+      "authority": "telemetry-only",
+      "runtime_dependency_required": false
+    },
+    "sentry": {
+      "integration_mode": "optional-adapter",
+      "authority": "telemetry-only",
+      "runtime_dependency_required": false
+    }
+  },
+  "invariants": {
+    "engine_startup_must_not_require_observability_provider": true,
+    "security_policy_must_not_be_fetched_from_observability_provider": true,
+    "provider_outage_must_not_disable_isolation": true,
+    "provider_outage_must_not_disable_recovery": true,
+    "no_signing_authority": true,
+    "no_recovery_authority": true,
+    "no_payment_credentials": true,
+    "no_owner_identity_credentials": true,
+    "no_repository_administration_credentials": true,
+    "secret_values_forbidden_in_event_payloads": true,
+    "pii_minimized_by_default": true,
+    "lower_trust_workloads_submit_through_broker": true,
+    "security_and_recovery_failures_must_not_be_sampled_away": true
+  },
+  "required_security_event_classes": [
+    "sandbox-launch-denied",
+    "sandbox-integrity-failure",
+    "filesystem-access-denied",
+    "privileged-capability-denied",
+    "third-party-package-revoked",
+    "third-party-evidence-verification-failed",
+    "recovery-health-unhealthy",
+    "repository-governance-unhealthy"
+  ],
+  "payload_policy": {
+    "default": "allowlist",
+    "allowed_identity": [
+      "engine-version",
+      "source-sha",
+      "platform-class",
+      "workload-id-pseudonymous",
+      "adapter-id",
+      "policy-rule-id",
+      "event-class",
+      "result",
+      "timestamp"
+    ],
+    "forbidden": [
+      "secret-values",
+      "private-keys",
+      "auth-tokens",
+      "payment-credentials",
+      "owner-recovery-codes",
+      "raw-user-content-unless-explicitly-approved"
+    ]
+  },
+  "evidence_rule": "A provider is not described as configured, healthy, or production-active unless live provider evidence proves it."
+}

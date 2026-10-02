@@ -11,6 +11,7 @@
 #include <cerrno>
 #include <csignal>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <fcntl.h>
 #include <mutex>
@@ -134,6 +135,13 @@ bool enterFilesystemAndNetworkSandbox(const WorkloadSpec& workload) {
         &sandboxError);
 #pragma clang diagnostic pop
 
+    if (result != 0 && sandboxError != nullptr) {
+        std::fprintf(
+            stderr,
+            "Trillion macOS sandbox_init failed: %s\n",
+            sandboxError);
+    }
+
     if (sandboxError != nullptr) {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -251,6 +259,10 @@ public:
         close(statusPipe[0]);
 
         if (bytes > 0) {
+            std::fprintf(
+                stderr,
+                "Trillion macOS sandbox child setup/exec failed: %d\n",
+                childError);
             (void)waitpid(pid, nullptr, 0);
             return false;
         }

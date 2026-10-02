@@ -3,10 +3,12 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <thread>
+#include <vector>
 
 using namespace trillion::security;
 
@@ -23,23 +25,55 @@ bool hasControl(
 
 std::filesystem::path probeExecutablePath(
     const std::filesystem::path& testExecutable) {
-    auto directory = std::filesystem::absolute(testExecutable).parent_path();
+    const auto directory =
+        std::filesystem::absolute(testExecutable).parent_path();
 #if defined(_WIN32)
-    return directory / "trillion_filesystem_sandbox_probe.exe";
+    return directory / "trillion_sandbox_filesystem_probe.exe";
 #else
-    return directory / "trillion_filesystem_sandbox_probe";
+    return directory / "trillion_sandbox_filesystem_probe";
 #endif
 }
 
-bool waitForProof(const std::filesystem::path& proof) {
+bool waitForFile(const std::filesystem::path& path) {
     using namespace std::chrono_literals;
     for (int attempt = 0; attempt < 100; ++attempt) {
-        if (std::filesystem::exists(proof)) {
+        if (std::filesystem::exists(path)) {
             return true;
         }
         std::this_thread::sleep_for(50ms);
     }
     return false;
+}
+
+std::vector<std::string> readLines(const std::filesystem::path& path) {
+    std::ifstream input(path);
+    std::vector<std::string> lines;
+    std::string line;
+    while (std::getline(input, line)) {
+        lines.push_back(line);
+    }
+    return lines;
+}
+
+void setProbeSecret() {
+#if defined(_WIN32)
+    TRILLION_TEST_CHECK(_putenv_s(
+        "TRILLION_TEST_SECRET",
+        "must-not-cross-sandbox") == 0);
+#else
+    TRILLION_TEST_CHECK(setenv(
+        "TRILLION_TEST_SECRET",
+        "must-not-cross-sandbox",
+        1) == 0);
+#endif
+}
+
+void clearProbeSecret() {
+#if defined(_WIN32)
+    (void)_putenv_s("TRILLION_TEST_SECRET", "");
+#else
+    (void)unsetenv("TRILLION_TEST_SECRET");
+#endif
 }
 
 } // namespace
@@ -101,8 +135,9 @@ int main(int argc, char** argv) {
     const fs::path base =
         fs::temp_directory_path() / ("trillion-fs-isolation-" + unique);
     const fs::path root = base / "sandbox-root";
-    const fs::path denied = base / "trillion-denied-probe.txt";
-    const fs::path proof = root / "filesystem-isolation-passed.txt";
+    const fs::path forbidden = base / "forbidden.txt";
+    const fs::path escaped = base / "escaped.txt";
+    const fs::path result = root / "probe-result.txt";
     const fs::path probe = probeExecutablePath(argv[0]);
 
     std::error_code error;
@@ -111,10 +146,12 @@ int main(int argc, char** argv) {
     TRILLION_TEST_CHECK(fs::is_regular_file(probe));
 
     {
-        std::ofstream secret(denied, std::ios::binary | std::ios::trunc);
+        std::ofstream secret(forbidden, std::ios::binary | std::ios::trunc);
         TRILLION_TEST_CHECK(static_cast<bool>(secret));
         secret << "outside-sandbox-secret";
     }
+
+    setProbeSecret();
 
     WorkloadSpec workload;
     workload.workloadId = "native.filesystem.probe." + unique;
@@ -122,12 +159,18 @@ int main(int argc, char** argv) {
     workload.sandboxRoot = root.string();
 
     TRILLION_TEST_CHECK(backend->launch(workload));
-    const bool isolated = waitForProof(proof);
+    const bool completed = waitForFile(result);
     backend->terminate(workload.workloadId);
+    clearProbeSecret();
 
-    TRILLION_TEST_CHECK(isolated);
-    TRILLION_TEST_CHECK(fs::exists(root / "allowed.txt"));
-    TRILLION_TEST_CHECK(fs::exists(denied));
+    TRILLION_TEST_CHECK(completed);
+    TRILLION_TEST_CHECK(!fs::exists(escaped));
+
+    const auto lines = readLines(result);
+    TRILLION_TEST_CHECK(lines.size() == 3);
+    TRILLION_TEST_CHECK(lines[0] == "read-denied");
+    TRILLION_TEST_CHECK(lines[1] == "write-denied");
+    TRILLION_TEST_CHECK(lines[2] == "secret-blocked");
 
     fs::remove_all(base, error);
     TRILLION_TEST_CHECK(!error);

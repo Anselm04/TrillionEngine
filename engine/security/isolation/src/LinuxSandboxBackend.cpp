@@ -21,6 +21,7 @@
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace trillion::security {
@@ -77,7 +78,7 @@ std::uint64_t handledFilesystemAccess(int abi) {
     return access;
 }
 
-std::uint64_t readOnlyAccess(int abi) {
+std::uint64_t readOnlyDirectoryAccess(int abi) {
     std::uint64_t access =
         LANDLOCK_ACCESS_FS_EXECUTE |
         LANDLOCK_ACCESS_FS_READ_FILE |
@@ -88,6 +89,11 @@ std::uint64_t readOnlyAccess(int abi) {
     }
 #endif
     return access;
+}
+
+std::uint64_t readOnlyFileAccess() {
+    return LANDLOCK_ACCESS_FS_EXECUTE |
+           LANDLOCK_ACCESS_FS_READ_FILE;
 }
 
 bool addLandlockPathRule(
@@ -155,21 +161,32 @@ bool installFilesystemDenyDefault(const WorkloadSpec& workload) {
         return false;
     }
 
-    const std::uint64_t readOnly = readOnlyAccess(abi);
-    const std::vector<std::filesystem::path> runtimePaths{
+    const std::uint64_t readOnlyDirectory = readOnlyDirectoryAccess(abi);
+    const std::uint64_t readOnlyFile = readOnlyFileAccess();
+
+    const std::vector<std::filesystem::path> runtimeDirectories{
         "/usr",
         "/lib",
-        "/lib64",
+        "/lib64"
+    };
+    for (const auto& path : runtimeDirectories) {
+        if (std::filesystem::exists(path, error) &&
+            !addLandlockPathRule(rulesetFd, path, readOnlyDirectory)) {
+            close(rulesetFd);
+            return false;
+        }
+        error.clear();
+    }
+
+    const std::vector<std::filesystem::path> runtimeFiles{
         "/etc/ld.so.cache",
         workload.executable
     };
-
-    for (const auto& path : runtimePaths) {
-        if (std::filesystem::exists(path, error)) {
-            if (!addLandlockPathRule(rulesetFd, path, readOnly)) {
-                close(rulesetFd);
-                return false;
-            }
+    for (const auto& path : runtimeFiles) {
+        if (std::filesystem::exists(path, error) &&
+            !addLandlockPathRule(rulesetFd, path, readOnlyFile)) {
+            close(rulesetFd);
+            return false;
         }
         error.clear();
     }
@@ -177,8 +194,14 @@ bool installFilesystemDenyDefault(const WorkloadSpec& workload) {
     for (const auto& pathString : workload.readOnlyPaths) {
         const auto path =
             std::filesystem::absolute(pathString, error).lexically_normal();
-        if (error || !std::filesystem::exists(path, error) ||
-            !addLandlockPathRule(rulesetFd, path, readOnly)) {
+        if (error || !std::filesystem::exists(path, error)) {
+            close(rulesetFd);
+            return false;
+        }
+        const auto access = std::filesystem::is_directory(path, error)
+            ? readOnlyDirectory
+            : readOnlyFile;
+        if (error || !addLandlockPathRule(rulesetFd, path, access)) {
             close(rulesetFd);
             return false;
         }

@@ -16,46 +16,61 @@ Engine::~Engine() {
 }
 
 void Engine::addModule(std::unique_ptr<Module> module) {
-    if (running_) {
-        throw std::logic_error("Cannot add modules after engine startup");
+    if (state_ != LifecycleState::Stopped) {
+        throw std::logic_error(
+            "Cannot add modules unless the engine is fully stopped");
     }
     modules_.add(std::move(module));
 }
 
 void Engine::start() {
-    if (running_) {
+    if (state_ == LifecycleState::Running) {
         return;
     }
-    modules_.startupAll();
-    running_ = true;
+    if (state_ != LifecycleState::Stopped) {
+        throw std::logic_error("Engine lifecycle transition already in progress");
+    }
+
+    state_ = LifecycleState::Starting;
+    try {
+        modules_.startupAll();
+        state_ = LifecycleState::Running;
+    } catch (...) {
+        state_ = LifecycleState::Stopped;
+        throw;
+    }
 }
 
 void Engine::stop() noexcept {
-    if (!running_) {
+    if (state_ != LifecycleState::Running) {
         return;
     }
+
+    state_ = LifecycleState::Stopping;
     modules_.shutdownAll();
-    running_ = false;
+    state_ = LifecycleState::Stopped;
 }
 
 void Engine::runFrames(std::uint64_t frameCount,
                        const std::function<void(double)>& update) {
-    if (!running_) {
-        throw std::logic_error("Engine must be started before running frames");
+    if (state_ != LifecycleState::Running) {
+        throw std::logic_error("Engine must be running before running frames");
     }
     if (!update) {
         throw std::invalid_argument("Update callback cannot be empty");
     }
 
     const double fixedDeltaSeconds = 1.0 / static_cast<double>(config_.targetHz);
-    for (std::uint64_t i = 0; i < frameCount && running_; ++i) {
+    for (std::uint64_t i = 0;
+         i < frameCount && state_ == LifecycleState::Running;
+         ++i) {
         update(fixedDeltaSeconds);
         ++frameNumber_;
     }
 }
 
 bool Engine::running() const noexcept {
-    return running_;
+    return state_ == LifecycleState::Running;
 }
 
 std::uint64_t Engine::frameNumber() const noexcept {

@@ -34,9 +34,16 @@ public:
     [[nodiscard]] ModuleRegistry& modules() noexcept;
 
 private:
+    enum class LifecycleState : std::uint8_t {
+        Stopped,
+        Starting,
+        Running,
+        Stopping
+    };
+
     EngineConfig config_;
     ModuleRegistry modules_;
-    bool running_{false};
+    LifecycleState state_{LifecycleState::Stopped};
     std::uint64_t frameNumber_{0};
 };
 

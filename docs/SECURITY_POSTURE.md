@@ -36,7 +36,7 @@ The posture verifier must never rewrite those distinctions merely to make a dash
 
 The desired `main` protection remains defined in `security/main-branch-protection.json`. The posture gate verifies the intended rule set, but it does not pretend source code can replace GitHub's repository-administration enforcement.
 
-The required check set includes the posture gate itself so that, once GitHub's external branch protection is active, weakening the posture contract requires passing the posture verifier.
+The required merge check set includes the posture gate itself and seven essential checks. The verifier separately enforces the complete 17-check release qualification inventory, with exact-revision and success requirements. Full CI continues on PRs and main. Integration is not release approval. GitHub administrator enforcement remains separate.
 
 ## Recovery
 

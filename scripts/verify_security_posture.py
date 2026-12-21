@@ -29,10 +29,45 @@ for rel in contract["required_files"]:
 branch = load("security/main-branch-protection.json")
 required_checks = set(contract["required_branch_checks"])
 actual_checks = set(branch["required_status_checks"]["contexts"])
-assert required_checks.issubset(actual_checks), (
-    "branch protection policy missing required checks: "
-    + ", ".join(sorted(required_checks - actual_checks))
-)
+# Owner-approved engineering gates are distinct from the full release inventory.
+essential_merge_checks = {
+    "Native test / Linux x86-64",
+    "Sanitizers / Linux x86-64",
+    "Source security and policy validation",
+    "Hardened Linux build",
+    "Clang static analysis",
+    "CodeQL / C++",
+    "Validate recovery foundation",
+    "Security posture invariants",
+}
+full_release_checks = {
+    "Native test / Linux x86-64",
+    "Native test / Windows x86-64",
+    "Native test / macOS native",
+    "Cross compile / Linux ARM64",
+    "Cross compile / Linux RISC-V64",
+    "Cross compile / Android arm64-v8a",
+    "Cross compile / Android x86_64",
+    "Cross compile / WebAssembly",
+    "Cross compile / Windows ARM64",
+    "Cross compile / Apple mobile ARM64",
+    "Sanitizers / Linux x86-64",
+    "Source security and policy validation",
+    "Hardened Linux build",
+    "Clang static analysis",
+    "CodeQL / C++",
+    "Validate recovery foundation",
+    "Security posture invariants",
+}
+assert required_checks == actual_checks == essential_merge_checks, "merge gate policy drift"
+assert len(branch["required_status_checks"]["contexts"]) == len(actual_checks), "duplicate merge contexts"
+release = branch["release_qualification"]
+assert set(contract["required_release_checks"]) == set(release["required_contexts"]) == full_release_checks
+assert len(release["required_contexts"]) == len(full_release_checks), "duplicate release contexts"
+assert actual_checks.issubset(full_release_checks)
+assert release["require_exact_candidate_revision"] is True
+assert release["require_success"] is True
+assert release["missing_or_failed_blocks_release"] is True
 assert branch["required_status_checks"]["strict"] is True
 assert branch["pull_request"]["required"] is True
 assert branch["enforce_admins"] is True

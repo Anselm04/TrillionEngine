@@ -23,15 +23,6 @@
   ],
   "required_branch_checks": [
     "Native test / Linux x86-64",
-    "Native test / Windows x86-64",
-    "Native test / macOS native",
-    "Cross compile / Linux ARM64",
-    "Cross compile / Linux RISC-V64",
-    "Cross compile / Android arm64-v8a",
-    "Cross compile / Android x86_64",
-    "Cross compile / WebAssembly",
-    "Cross compile / Windows ARM64",
-    "Cross compile / Apple mobile ARM64",
     "Sanitizers / Linux x86-64",
     "Source security and policy validation",
     "Hardened Linux build",
@@ -66,5 +57,24 @@
     "configured_is_not_restore_tested": true,
     "documentation_is_not_enforcement": true,
     "green_check_only_proves_exercised_scope": true
-  }
+  },
+  "required_release_checks": [
+    "Native test / Linux x86-64",
+    "Native test / Windows x86-64",
+    "Native test / macOS native",
+    "Cross compile / Linux ARM64",
+    "Cross compile / Linux RISC-V64",
+    "Cross compile / Android arm64-v8a",
+    "Cross compile / Android x86_64",
+    "Cross compile / WebAssembly",
+    "Cross compile / Windows ARM64",
+    "Cross compile / Apple mobile ARM64",
+    "Sanitizers / Linux x86-64",
+    "Source security and policy validation",
+    "Hardened Linux build",
+    "Clang static analysis",
+    "CodeQL / C++",
+    "Validate recovery foundation",
+    "Security posture invariants"
+  ]
 }

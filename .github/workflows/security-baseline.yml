@@ -104,7 +104,8 @@ jobs:
           assert branch_protection["enforce_admins"] is True
           assert branch_protection["allow_force_pushes"] is False
           assert branch_protection["allow_deletions"] is False
-          assert len(branch_protection["required_status_checks"]["contexts"]) >= 16
+          # The integrated posture verifier below validates the exact merge and release inventories.
+          assert branch_protection["release_qualification"]["missing_or_failed_blocks_release"] is True
           PY
 
       - name: Verify repository security files
